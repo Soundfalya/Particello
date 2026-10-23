@@ -1,0 +1,62 @@
+12_Variations_of_Twinkle_Twinkle_Little_Star.txt carga 22171ms (3 render)  mover peor 7073ms  máx renders 1
+Arabesque_L._66_No._1_in_E_Major.txt             carga 7199ms (3 render)  mover peor 6576ms  máx renders 3
+Ave_Maria_D839_-_Schubert_-_Solo_Piano_Arrg..txt carga 1484ms (3 render)  mover peor 1047ms  máx renders 3
+Bach_Minuet_in_G_Major_BWV_Anh._114.txt          carga 1715ms (11 render)  mover peor 1037ms  máx renders 5
+Bach_Toccata_and_Fugue_in_D_Minor_Piano_solo.txt ERROR más de 60 s
+Beethoven_Symphony_No._5_1st_movement_Piano_solo ERROR más de 60 s
+Bella_Ciao.txt                                   carga 2570ms (3 render)  mover peor 2439ms  máx renders 3
+Canon_in_D.txt                                   carga 5626ms (3 render)  mover peor 5974ms  máx renders 3
+Canon_in_D_3.txt                                 carga 3072ms (3 render)  mover peor 3209ms  máx renders 3
+Canon_in_D_easy.txt                              carga 3856ms (6 render)  mover peor 2841ms  máx renders 4
+Carol_of_the_Bells_easy_piano.txt                carga 3119ms (10 render)  mover peor 1261ms  máx renders 2
+Chopin_-_Ballade_no._1_in_G_minor_Op._23.txt     ERROR más de 60 s
+Chopin_-_Nocturne_Op._9_No._1.txt                carga 6464ms (3 render)  mover peor 5821ms  máx renders 3
+Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.txt     carga 3309ms (3 render)  mover peor 3230ms  máx renders 3
+Clair_de_Lune__Debussy.txt                       carga 5838ms (3 render)  mover peor 5342ms  máx renders 3
+Clair_de_lune_-_Claude_Debussy.txt               carga 5468ms (3 render)  mover peor 5173ms  máx renders 3
+DANSE_VILLAGEOISE_Beethoven.txt                  carga 3571ms (3 render)  mover peor 3651ms  máx renders 3
+Dance_of_the_sugar_plum_fairy.txt                carga 3906ms (3 render)  mover peor 3538ms  máx renders 3
+Erik_Satie_-_Gymnopedie_No.1.txt                 carga 1341ms (2 render)  mover peor 673ms  máx renders 1
+Flight_of_the_Bumblebee.txt                      carga 5198ms (3 render)  mover peor 5944ms  máx renders 3
+Fur_Elise.txt                                    carga 5663ms (3 render)  mover peor 5801ms  máx renders 3
+Fur_Elise_-_Beethoven_-_for_beginner_piano.txt   carga 1809ms (10 render)  mover peor 941ms  máx renders 5
+Fur_Elise_Easy_Piano.txt                         carga 865ms (6 render)  mover peor 516ms  máx renders 3
+G_Minor_Bach.txt                                 carga 5968ms (3 render)  mover peor 6263ms  máx renders 3
+G_Minor_Bach_Original.txt                        carga 5563ms (3 render)  mover peor 5034ms  máx renders 3
+Gnossienne_No._1.txt                             carga 2791ms (7 render)  mover peor 1483ms  máx renders 5
+Greensleeves_for_Piano_easy_and_beautiful.txt    carga 1242ms (10 render)  mover peor 520ms  máx renders 3
+Gymnopdie_No._1__Satie.txt                       carga 1846ms (2 render)  mover peor 1265ms  máx renders 1
+Happy_Birthday_To_You_C_Major.txt                carga 452ms (8 render)  mover peor 332ms  máx renders 5
+Hungarian_Dance_No_5_in_G_Minor.txt              carga 4925ms (3 render)  mover peor 5674ms  máx renders 3
+J._S._Bach_-_Air_on_the_G_String_Piano_arrangeme carga 1769ms (5 render)  mover peor 1074ms  máx renders 3
+La_Campanella_-_Grandes_Etudes_de_Paganini_No._3 ERROR más de 60 s
+Lacrimosa_-_Requiem.txt                          carga 2984ms (3 render)  mover peor 2714ms  máx renders 3
+Liebestraum_No._3_in_A_Major.txt                 carga 7032ms (3 render)  mover peor 6468ms  máx renders 3
+Maple_Leaf_Rag_Scott_Joplin.txt                  carga 4827ms (3 render)  mover peor 4747ms  máx renders 3
+Minuet_in_G_Major_Bach.txt                       carga 1658ms (10 render)  mover peor 1385ms  máx renders 7
+Mozart_-_Piano_Sonata_No._16_-_Allegro.txt       carga 4678ms (3 render)  mover peor 4545ms  máx renders 3
+Nocturne_No._20_in_C_Minor.txt                   carga 4403ms (3 render)  mover peor 4367ms  máx renders 3
+Nocturne_in_C_sharp_Minor.txt                    carga 4471ms (3 render)  mover peor 4297ms  máx renders 3
+Ode_to_Joy_Easy_variation.txt                    carga 595ms (6 render)  mover peor 200ms  máx renders 2
+Passacaglia.txt                                  carga 2457ms (2 render)  mover peor 8450ms  máx renders 7
+Passacaglia2.txt                                 carga 2304ms (2 render)  mover peor 8504ms  máx renders 7
+Piano_Sonata_No._11_K._331_3rd_Movement_Rondo_al carga 8026ms (3 render)  mover peor 7993ms  máx renders 3
+Prelude_I_in_C_major_BWV_846_-_Well_Tempered_Cla carga 1652ms (3 render)  mover peor 1361ms  máx renders 3
+Prelude_No._2_BWV_847_in_C_Minor.txt             carga 2443ms (3 render)  mover peor 2040ms  máx renders 3
+Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.t carga 1253ms (3 render)  mover peor 856ms  máx renders 3
+Prlude_Opus_28_No._4_in_E_Minor__Chopin.txt      carga 1186ms (3 render)  mover peor 941ms  máx renders 3
+Schubert_Serenade_-_Standchen_-_By_Lizst.txt     carga 7374ms (3 render)  mover peor 7556ms  máx renders 3
+Sonata_No._16_1st_Movement_K._545.txt            carga 5031ms (3 render)  mover peor 4803ms  máx renders 3
+Sonate_No._14_Moonlight_1st_Movement.txt         carga 4983ms (3 render)  mover peor 4657ms  máx renders 3
+Sonate_No._14_Moonlight_3rd_Movement.txt         ERROR más de 60 s
+Sonate_No._8_Pathetique_2nd_Movement.txt         carga 5342ms (3 render)  mover peor 4852ms  máx renders 3
+Swan_Lake.txt                                    carga 2364ms (10 render)  mover peor 1016ms  máx renders 5
+The_Entertainer_-_Scott_Joplin.txt               carga 5456ms (3 render)  mover peor 5732ms  máx renders 3
+The_Entertainer_-_Scott_Joplin_-_1902.txt        carga 5485ms (3 render)  mover peor 5646ms  máx renders 3
+WA_Mozart_Marche_Turque_Turkish_March_fingered.t carga 7673ms (3 render)  mover peor 8252ms  máx renders 3
+Waltz_Opus_64_No._2_in_C_Minor.txt               ERROR más de 60 s
+Waltz_in_A_MinorChopin.txt                       carga 2814ms (3 render)  mover peor 3244ms  máx renders 3
+Waltz_of_the_Flowers.txt                         carga 3460ms (3 render)  mover peor 4034ms  máx renders 3
+moonlight_sonata_3rd_movement.txt                ERROR más de 60 s
+
+Resumen {"scores":60,"errors":7,"moveP50":1878,"moveP95":7073,"moveMax":8504,"loadP50":3571}

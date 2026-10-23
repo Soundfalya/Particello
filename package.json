@@ -1,0 +1,13 @@
+{
+  "name": "note-namer-optimizacion",
+  "private": true,
+  "description": "Banco de rendimiento y pruebas golden del Note-Namer 3000",
+  "scripts": {
+    "bench": "node bench/bench.js",
+    "golden": "node bench/golden.js",
+    "golden:update": "node bench/golden.js --update"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
