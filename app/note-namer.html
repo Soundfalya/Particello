@@ -1,0 +1,770 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nombrador de Notas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* Edwin: la letra de las partituras de MuseScore (licencia SIL OFL, ver fonts/edwin/OFL.txt) */
+@font-face{font-family:Edwin;src:url(fonts/edwin/Edwin-Roman.ttf) format('truetype');font-weight:400;font-style:normal}
+@font-face{font-family:Edwin;src:url(fonts/edwin/Edwin-Bold.ttf) format('truetype');font-weight:700;font-style:normal}
+@font-face{font-family:Edwin;src:url(fonts/edwin/Edwin-Italic.ttf) format('truetype');font-weight:400;font-style:italic}
+@font-face{font-family:Edwin;src:url(fonts/edwin/Edwin-BdIta.ttf) format('truetype');font-weight:700;font-style:italic}
+:root{--ink:#1d2b2a;--body:#6cc5b0;--bodyL:#a3e6d6;--bodyD:#3f9a86;--bodyDD:#2a6e60;--paper:#fffdf5;--red:#e0403a;--yel:#f5c832;--blu:#3a7ae0;--grn:#5ad06a;--sky:#5aa8f0;--txt:#1d2b2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky:#2a4a8a}}
+:root[data-theme="dark"]{--sky:#2a4a8a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--sky);color:var(--txt)}
+body{font:20px 'VT323',monospace;overflow-x:hidden}
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0}
+.wrap{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 16px}
+.pc{position:relative;width:min(860px,100%);background:var(--body);border:5px solid var(--ink);border-radius:18px;padding:18px 22px 20px;
+  box-shadow:inset 6px 6px 0 var(--bodyL),inset -6px -8px 0 var(--bodyD),0 12px 0 rgba(0,0,0,.22)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px;font:12px/1.4 'Press Start 2P',monospace;color:var(--ink)}
+.brand b{color:#fff;text-shadow:2px 2px 0 var(--ink)} .brand small{display:block;font:18px 'VT323',monospace;color:var(--bodyDD)}
+.seal{width:36px;height:36px;image-rendering:pixelated}
+.slot{width:120px;height:12px;background:var(--bodyDD);border:4px solid var(--ink);border-radius:3px;box-shadow:inset 0 3px 0 #1a4a40}
+.screen{position:relative;background:#2a6e60;border:5px solid var(--ink);border-radius:10px;padding:10px;box-shadow:inset 0 0 0 4px var(--bodyD)}
+.glass{position:relative;background:var(--paper);min-height:48vh;max-height:56vh;overflow:auto;border:4px solid var(--ink);border-radius:6px}
+.glass::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,rgba(0,40,30,.03) 3px 4px)}
+#sheetBox{margin:12px auto;overflow:hidden}
+.scrCtl{position:absolute;top:18px;right:18px;z-index:6;display:flex;gap:6px}
+.sBtn{font:inherit;font-size:18px;line-height:1;min-width:38px;padding:7px 10px;cursor:pointer;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+.sBtn.on{background:#ff6a5a;color:#fff}
+.zCtl{position:absolute;bottom:18px;left:18px;z-index:6;display:flex;gap:6px;align-items:center}
+.zCtl .sBtn{font-size:16px;min-width:34px;padding:6px 8px}
+.zCtl .zl{font-size:13px;min-width:44px;text-align:center;background:var(--paper);border:3px solid var(--ink);border-radius:6px;padding:6px 4px}
+.zCtl .fillB{font-size:13px;padding:8px 9px}
+.screen:fullscreen .zCtl,.screen.fs .zCtl{bottom:12px;left:14px}
+@media (max-width:560px){.zCtl{bottom:12px;left:12px;gap:4px}.zCtl .sBtn{min-width:30px;padding:5px 7px;font-size:14px}.zCtl .zl{font-size:11px;min-width:38px;padding:5px 3px}.zCtl .fillB{font-size:11px;padding:6px 6px}}
+.fsBtn{font:inherit;font-size:18px;line-height:1;padding:7px 12px;cursor:pointer;background:#f5c832;color:var(--ink);border:3px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+.fsBtn:hover{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+/* pantalla completa: solo la partitura */
+.screen:fullscreen,.screen.fs{padding:0;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+.screen:-webkit-full-screen{padding:0;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+.screen.fs{position:fixed;inset:0;z-index:50}
+.screen:fullscreen .glass,.screen.fs .glass{height:100vh;height:100dvh;min-height:0;max-height:none;border:0;border-radius:0}
+.screen:-webkit-full-screen .glass{height:100vh;min-height:0;max-height:none;border:0;border-radius:0}
+.screen:fullscreen .scrCtl,.screen.fs .scrCtl{top:10px;right:14px}
+@media (max-width:560px){.fsBtn span{display:none}}
+#sheet{width:794px;transform-origin:0 0;display:flex;flex-direction:column;gap:16px}
+#sheet>div,#sheet svg{box-shadow:0 2px 0 rgba(0,0,0,.25),0 0 0 1px #c8c0a8;background:#fff}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--bodyDD);font-size:24px}
+.empty[hidden]{display:none}
+.empty b{display:block;font:13px 'Press Start 2P',monospace;color:var(--ink);margin-bottom:12px}
+.panel{display:grid;grid-template-columns:1fr;gap:18px;align-items:center;margin-top:16px}
+.dpad{position:relative;width:78px;height:78px}
+.dpad i{position:absolute;background:var(--yel);border:4px solid var(--ink);box-shadow:inset 3px 3px 0 #fff0a0,inset -3px -3px 0 #c89a10}
+.dpad i:first-child{left:25px;top:0;width:28px;height:78px} .dpad i:last-child{left:0;top:25px;width:78px;height:28px}
+.dpad b{position:absolute;left:29px;top:29px;width:20px;height:20px;background:var(--yel);z-index:1}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.btn{font:11px 'Press Start 2P',monospace;padding:12px 14px;cursor:pointer;color:#fff;background:var(--blu);border:4px solid var(--ink);border-radius:8px;box-shadow:inset 3px 3px 0 #7aa8ff,inset -3px -3px 0 #1f4fa0,0 4px 0 var(--ink)}
+.btn.pale{background:var(--bodyL);color:var(--ink);box-shadow:inset 3px 3px 0 #e0fff6,inset -3px -3px 0 var(--bodyD),0 4px 0 var(--ink)}
+.paste{position:absolute;inset:0;z-index:5;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--paper)}
+.paste[hidden]{display:none}
+.paste>b,.paste>.seg,.paste>.row{flex-shrink:0}
+.paste b{font:12px 'Press Start 2P',monospace;color:var(--ink)}
+.paste textarea{flex:1;min-height:160px;width:100%;resize:none;font:15px/1.3 ui-monospace,Menlo,monospace;color:#1d2b2a;background:#fff;border:4px solid var(--ink);border-radius:6px;padding:10px}
+.paste .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#lib .list{flex:1;overflow:auto;border:4px solid var(--ink);border-radius:6px;background:#fff}
+#lib input{font:18px 'VT323',monospace;padding:6px 10px;border:4px solid var(--ink);border-radius:6px;background:#fff;color:#1d2b2a}
+#lib .it{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:8px 12px;border:0;border-bottom:2px dashed #d8d0b8;background:none;font:19px 'VT323',monospace;color:#1d2b2a;cursor:pointer}
+#lib .it:hover,#lib .it:focus{background:#fff4c8;outline:none}
+#lib .it small{color:#6a6a5a;white-space:nowrap}
+.btn.alt{background:var(--grn);color:var(--ink);box-shadow:inset 3px 3px 0 #a8f0a8,inset -3px -3px 0 #2f8a3a,0 4px 0 var(--ink)}
+.btn:active{transform:translateY(3px)}
+.btn:focus-visible,.seg button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.seg{display:flex;border:4px solid var(--ink);border-radius:8px;overflow:hidden;box-shadow:0 4px 0 var(--ink)}
+.seg button{font:11px 'Press Start 2P',monospace;padding:10px 12px;border:0;cursor:pointer;background:var(--bodyL);color:var(--ink)}
+.seg button+button{border-left:4px solid var(--ink)} .seg button.on{background:var(--yel)}
+.knobs{display:grid;grid-template-columns:auto auto;gap:8px 14px;align-items:center;justify-items:center}
+.big{width:46px;height:46px;border-radius:50%;background:var(--red);border:4px solid var(--ink);box-shadow:inset 4px 4px 0 #ff8a80,inset -4px -4px 0 #a01f1a;cursor:pointer;grid-row:span 2}
+.tri{width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:26px solid var(--blu);filter:drop-shadow(0 -3px 0 var(--ink)) drop-shadow(3px 3px 0 var(--ink)) drop-shadow(-3px 3px 0 var(--ink))}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--grn);border:4px solid var(--ink)}
+.btn.red{background:var(--red);box-shadow:inset 3px 3px 0 #ff8a80,inset -3px -3px 0 #a01f1a,0 4px 0 var(--ink)}
+.player{width:100%;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.tempo{font:11px 'Press Start 2P',monospace;display:flex;align-items:center;gap:6px}
+.tempo input{width:78px;font:20px 'VT323',monospace;padding:4px 6px;border:4px solid var(--ink);border-radius:6px;background:var(--bodyL);color:var(--ink)}
+.parts{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;padding:4px 8px;border:3px solid var(--ink);border-radius:6px;background:var(--bodyL);font-size:18px;cursor:pointer}
+.chip input{accent-color:var(--red);width:16px;height:16px}
+.solo{display:none;align-items:center;gap:8px;font:11px 'Press Start 2P',monospace}
+.solo.on{display:flex}
+.paper{display:flex;align-items:center;gap:8px;font:11px 'Press Start 2P',monospace}
+.paper select{font:20px 'VT323',monospace;padding:4px 6px;border:4px solid var(--ink);border-radius:6px;background:var(--bodyL);color:var(--ink)}
+.solo select{font:20px 'VT323',monospace;padding:4px 6px;border:4px solid var(--ink);border-radius:6px;background:var(--bodyL);color:var(--ink);max-width:220px}
+.moveBar{position:absolute;top:18px;left:18px;z-index:6;display:none;align-items:center;gap:6px;padding:4px 6px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink);font-size:18px}
+.moveBar.on{display:flex}
+.moveBar.busy button{opacity:.4;pointer-events:none}
+.moveBar button{font:inherit;font-size:20px;line-height:1;min-width:34px;padding:4px 8px;cursor:pointer;background:#f5c832;color:var(--ink);border:3px solid var(--ink);border-radius:5px}
+.moveBar button.x{background:var(--bodyL)}
+.screen:fullscreen .moveBar,.screen.fs .moveBar{top:10px;left:14px}
+#sheet svg{cursor:pointer}
+@media (max-width:700px){.moveBar{top:auto;bottom:18px}.screen:fullscreen .moveBar,.screen.fs .moveBar{top:auto;bottom:14px}}
+.big.on{background:#ff6a5a;box-shadow:0 0 14px #ff6a5a,inset 4px 4px 0 #ffb0a8}
+.status{width:100%;text-align:center;font-size:22px;color:var(--ink);margin-top:10px}
+.legs{display:flex;gap:min(340px,30vw);margin-bottom:46px}
+.legs i{display:block;width:22px;height:40px;background:var(--bodyD);border:5px solid var(--ink);border-top:0;border-radius:0 0 8px 8px;box-shadow:inset 4px 0 0 var(--body)}
+@media (max-width:700px){.panel{grid-template-columns:1fr}.dpad,.knobs{display:none}.glass{min-height:52vh}.brand{font-size:9px}}
+</style></head><body>
+<canvas id="bg"></canvas>
+<div class="wrap">
+  <div class="pc">
+    <div class="top"><div class="brand"><canvas class="seal" id="seal" width="24" height="24"></canvas><div><b>SOUNDFALYA</b> NOTE-NAMER 3000<small>Sube un .mxl o MusicXML y le escribo el nombre a cada nota</small></div></div><div class="slot"></div></div>
+    <div class="screen"><div class="zCtl"><button class="sBtn" id="zOut" type="button" title="Achicar la partitura" aria-label="Achicar">−</button><span class="zl" id="zLbl" title="Tamaño de la partitura">100%</span><button class="sBtn" id="zIn" type="button" title="Agrandar la partitura (los compases se reparten de nuevo)" aria-label="Agrandar">+</button><button class="sBtn fillB" id="fillB" type="button"></button></div><div class="scrCtl"><button class="sBtn" id="sPlay" type="button" title="Escuchar" aria-label="Escuchar">▶</button><button class="sBtn" id="sStop" type="button" title="Parar" aria-label="Parar">■</button><button class="fsBtn" id="fsBtn" type="button" title="Pantalla completa" aria-label="Pantalla completa">⛶ <span>Pantalla completa</span></button></div><div class="moveBar" id="moveBar"><span id="moveTxt"></span><button type="button" id="mvUp" title="Subir a la línea de arriba (flecha ↑)">↑</button><button type="button" id="mvDn" title="Bajar a la línea siguiente (flecha ↓)">↓</button><button type="button" class="x" id="mvX" title="Quitar selección">✕</button></div><div class="glass"><div id="sheetBox"><div id="sheet"></div></div><div class="paste" id="lib" hidden><b>BIBLIOTECA · <span id="libN"></span> PARTITURAS</b><input id="libQ" type="search" placeholder="Buscar título o compositor…"><div class="list" id="libL"></div><div class="row"><button class="btn alt" id="libDrive" type="button">Subir las 60 a mi Drive</button><button class="btn pale" id="libNo" type="button">Cerrar</button></div></div><div class="paste" id="paste" hidden><b>PEGA AQUÍ TU MUSICXML</b><textarea id="pasteTxt" spellcheck="false" placeholder="&lt;?xml version=&quot;1.0&quot; ...&gt;&#10;&lt;score-partwise&gt; ..."></textarea><div class="row"><button class="btn pale" id="pasteNo" type="button">Cancelar</button><button class="btn" id="pasteOk" type="button">Usar texto</button></div></div><div class="empty" id="empty"><div><b>INSERTE PARTITURA</b>Arrastra aquí un .mxl o .musicxml, o pega el texto</div></div></div></div>
+    <div class="panel">
+      <div class="ctrl">
+        <button class="btn" id="up" type="button">Subir MXL</button><input type="file" id="file" hidden>
+        <button class="btn pale" id="pasteBtn" type="button">Pegar texto</button>
+        <button class="btn pale" id="libBtn" type="button">Biblioteca</button>
+        <div class="seg" role="group" aria-label="Nombres"><button type="button" data-n="sol" class="on">Do Re Mi</button><button type="button" data-n="abc">C D E</button></div>
+        <div class="seg" role="group" aria-label="Colores"><button type="button" data-c="0" class="on">Negro</button><button type="button" data-c="1">Colores</button></div>
+        <label class="solo" id="soloBox">Particella <select id="solo"></select></label>
+        <button class="btn alt" id="dl" type="button">MXL</button>
+        <label class="paper">Hoja <select id="paper"><option value="Letter">Carta</option><option value="A4">A4</option></select></label>
+        <button class="btn alt" id="dlp" type="button">PDF</button>
+        <button class="btn alt" id="dlz" type="button" hidden>Particellas .zip</button>
+        <div class="player"><button class="btn red" id="play" type="button">▶ Escuchar</button>
+          <label class="tempo">♩= <input id="tempo" type="number" min="30" max="240" value="100"></label><div class="parts" id="parts"></div></div>
+        <div class="status" id="st">&gt; Listo.</div>
+      </div>
+      <span id="bigb" hidden></span>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const EXAMPLE = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<score-partwise version=\"3.1\"><work><work-title>Oda a la alegr\u00eda</work-title></work>\n<identification><creator type=\"composer\">L. van Beethoven</creator><creator type=\"arranger\">Arr. Soundfalya</creator></identification>\n<part-list><score-part id=\"P1\"><part-name></part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number=\"3\"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number=\"4\"><note><pitch><step>E</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note></measure><measure number=\"5\"><print new-system=\"yes\"/><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number=\"6\"><note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number=\"7\"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type></note></measure><measure number=\"8\"><note><pitch><step>D</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note><barline location=\"right\"><bar-style>light-heavy</bar-style></barline></measure></part></score-partwise>";
+/* ---------- fondo: cielo, nubes y pasto en pixel art ---------- */
+const bg = document.getElementById('bg'), g = bg.getContext('2d'), PX = 4;
+let W = 0, H = 0, clouds = [];
+function rnd(s){ return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function resize(){ W = Math.ceil(innerWidth / PX); H = Math.ceil(innerHeight / PX); bg.width = W; bg.height = H;
+  const r = rnd(7); clouds = Array.from({ length:7 }, (_, i) => ({ x:r() * W, y:6 + r() * H * .4, s:.6 + r() * .9, v:.03 + r() * .06, k:i })); }
+addEventListener('resize', resize); resize();
+function cloud(x, y, s){
+  const blobs = [[0,4,10,6],[6,0,12,10],[15,2,10,8],[22,5,9,5],[-4,6,8,4]];
+  g.fillStyle = '#9fc4ea'; for(const [bx,by,bw,bh] of blobs) g.fillRect(Math.round(x + bx*s), Math.round(y + (by+2)*s), Math.round(bw*s), Math.round(bh*s));
+  g.fillStyle = '#ffffff'; for(const [bx,by,bw,bh] of blobs) g.fillRect(Math.round(x + bx*s), Math.round(y + by*s), Math.round(bw*s), Math.round(bh*s));
+  g.fillStyle = '#e4f0fc'; g.fillRect(Math.round(x - 4*s), Math.round(y + 8*s), Math.round(35*s), Math.round(2*s));
+}
+function frame(t){
+  const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const sky = dark ? ['#1a2a5a','#2a4a8a','#5a7ab8'] : ['#2f7ae0','#5aa8f0','#a8d8ff'], hz = Math.round(H * .66);
+  for(let y = 0; y < hz; y++){ const f = y / hz; g.fillStyle = f < .45 ? sky[0] : f < .78 ? sky[1] : sky[2]; if(y % 2 === 0 && (f > .43 && f < .47 || f > .76 && f < .8)) g.fillStyle = sky[f < .6 ? 0 : 1]; g.fillRect(0, y, W, 1); }
+  // nubes que pasan por detrás de la computadora
+  for(const c of clouds){ c.x += c.v; if(c.x > W + 10) c.x = -40 * c.s; cloud(c.x, c.y, c.s); }
+  // cerros lejanos en dos capas
+  for(const [col, a, b, off] of [[dark ? '#2a5a5a' : '#7ac8a0', 31, 13, 10], [dark ? '#2a6a4a' : '#5ab86a', 23, 9, 5]]){
+    g.fillStyle = col; for(let x = 0; x < W; x++){ const y = hz - off - Math.round(Math.sin(x / a) * 4 + Math.sin(x / b + off) * 2); g.fillRect(x, y, 1, hz - y); } }
+  // pasto en bandas con tramado
+  const band = ['#86ec62', '#5fd046', '#46bb33', '#3aa52a', '#33922a', '#2a7e22'];
+  for(let y = hz; y < H; y++){ const f = (y - hz) / (H - hz), i = Math.min(5, Math.floor(f * 6)); g.fillStyle = band[i];
+    g.fillRect(0, y, W, 1); if(i < 5 && (f * 6) % 1 > .75){ g.fillStyle = band[i + 1]; for(let x = (y & 1); x < W; x += 2) g.fillRect(x, y, 1, 1); } }
+  const r = rnd(99), wind = Math.sin(t / 900);
+  // matas de pasto: hojitas de 3 a 6 px que se mecen con el viento, más grandes cerca
+  for(let i = 0; i < W * (H - hz) / 14; i++){
+    const x = Math.floor(r() * W), y = hz + 2 + Math.floor(r() * (H - hz)), d = (y - hz) / (H - hz), h = 2 + Math.round(d * 4 + r() * 2), sw = (r() < .5 ? -1 : 1);
+    const dark1 = d < .3 ? '#3aa52a' : '#1f6a1a', lite = d < .3 ? '#b4ff8a' : '#7ee85a', bend = Math.round(wind * (h / 3) + (r() - .5));
+    g.fillStyle = dark1; g.fillRect(x, y - h + 1, 1, h); g.fillRect(x + sw, y - h + 2, 1, h - 1);
+    g.fillStyle = lite; g.fillRect(x + bend, y - h, 1, 1); g.fillRect(x, y - h + 1, 1, Math.max(1, h >> 1));
+  }
+  // florcitas y brillos del pasto
+  for(let i = 0; i < W * (H - hz) / 260; i++){
+    const x = Math.floor(r() * W), y = hz + 4 + Math.floor(r() * (H - hz - 4)), c = ['#ffffff', '#ffe866', '#ff9ad0', '#a8d0ff'][Math.floor(r() * 4)];
+    g.fillStyle = '#2a7e22'; g.fillRect(x, y, 1, 2); g.fillStyle = c; g.fillRect(x - 1, y - 1, 3, 1); g.fillRect(x, y - 2, 1, 3); g.fillStyle = '#ffd23f'; g.fillRect(x, y - 1, 1, 1);
+  }
+  for(let i = 0; i < W * (H - hz) / 90; i++){ const x = Math.floor(r() * W), y = hz + 2 + Math.floor(r() * (H - hz)), ph = (i * 13 + Math.floor(t / 140)) % 40;
+    if(ph < 3){ g.fillStyle = 'rgba(255,255,220,' + (ph === 1 ? .95 : .55) + ')'; g.fillRect(x, y, 1, 1); if(ph === 1){ g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } } }
+  // luz suave sobre el pasto de arriba
+  g.fillStyle = 'rgba(255,255,210,.12)'; g.fillRect(0, hz, W, Math.round((H - hz) * .18));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+/* ---------- sello de Soundfalya ---------- */
+(() => { const c = document.getElementById('seal').getContext('2d'), R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  const disc = (col, cx, cy, r) => { c.fillStyle = col; for(let y = -r; y <= r; y++){ const w = Math.round(Math.sqrt(r * r - y * y)); c.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
+  const sx = 12, sy = 12;
+  for(let k = 0; k < 8; k++){ const a = k * Math.PI / 4; disc('#2b1608', sx + Math.round(Math.cos(a) * 7), sy + Math.round(Math.sin(a) * 7), 3); } disc('#2b1608', sx, sy, 8);
+  for(let k = 0; k < 8; k++){ const a = k * Math.PI / 4; disc('#8c1c22', sx + Math.round(Math.cos(a) * 7), sy + Math.round(Math.sin(a) * 7), 2); }
+  disc('#8c1c22', sx, sy, 7); disc('#b3202e', sx - 1, sy - 1, 6); disc('#a01a28', sx, sy, 4); R('#e86060', sx - 5, sy - 4, 2, 1);
+  const G = ['..#..', '.#.#.', '.##..', '.#...', '##...', '#.##.', '#.#.#', '.###.', '..#..', '.##..'];
+  G.forEach((r, j) => [...r].forEach((b, i) => { if(b === '#') R('#4f1010', sx - 1 + i, sy - 4 + j, 1, 1); }));
+  G.forEach((r, j) => [...r].forEach((b, i) => { if(b === '#') R('#e2b341', sx - 2 + i, sy - 5 + j, 1, 1); })); })();
+/* ---------- nombres de las notas ---------- */
+const SOL = { C:'Do', D:'Re', E:'Mi', F:'Fa', G:'Sol', A:'La', B:'Si' };
+const COL = ['#1f5fd0','#2e9e3e','#e8b800','#f08a1c','#d82020','#7b3fb0','#4fc3f0','#000000'];
+let FORCE = new Set(), BRK = [], solo = -1, EDITS = {}, sel = null, moving = false, noRests = false;
+let src = null, out = null, view = null, mode = 'sol', colors = false, tidy = false, fill = true, auto = true, tight = 0, perSys = 4, paper = 'Letter', osmd = null, fname = 'partitura';
+const $ = id => document.getElementById(id), st = m => $('st').textContent = '> ' + m;
+// marca invisible para los nombres de adornos: solo en la vista, para correrlos sobre la notita
+const GRACE_MARK = '\u2063';
+// coloca cada nombre de adorno bajo su propia notita, en letra chica, sin chocar con otros nombres ni reguladores
+function shiftGrace(root){
+  for(const svg of root.querySelectorAll('svg')){
+    const texts = [...svg.querySelectorAll('text')], labels = texts.filter(t => t.textContent.includes(GRACE_MARK)); if(!labels.length) continue;
+    const others = texts.filter(t => !labels.includes(t));
+    const heads = [...svg.querySelectorAll('g.vf-notehead')].map(h => h.getBBox()).filter(r => r.width && r.height);
+    const hs = heads.map(r => r.height).sort((x, y) => x - y), med = hs[Math.floor(hs.length / 2)] || 10;
+    const small = heads.filter(r => r.height < med * .85), used = new Set();
+    // nombres de adornos que comparten la misma nota principal, en orden
+    const byX = new Map(); labels.forEach(t => { const ord = t.textContent.split(GRACE_MARK).length - 1; t.textContent = t.textContent.split(GRACE_MARK).join(''); t.setAttribute('font-size', (parseFloat(t.getAttribute('font-size')) || 12) * .7);
+      const bb = t.getBBox(), c = bb.x + bb.width / 2;
+      let k = [...byX.keys()].find(q => { const g = byX.get(q)[0]; return Math.abs(g.c - c) < 5 && Math.abs(g.bb.y - bb.y) < 3; });
+      if(k == null){ k = byX.size; byX.set(k, []); } byX.get(k).push({ t, bb, c, ord }); });
+    for(const [, grp] of byX) grp.sort((p, q) => p.ord - q.ord);
+    for(const [, grp] of byX){
+      const cx = grp[0].bb.x + grp[0].bb.width / 2, y = grp[0].bb.y;
+      const cand = small.filter(r => !used.has(r) && r.x + r.width / 2 < cx + 4 && r.x > cx - 90 && r.y < y && r.y > y - 220).sort((p, q) => q.x - p.x);
+      const cols = []; for(const r of cand){ if(cols.length && Math.abs(cols[cols.length - 1].x - r.x) < 3) continue; if(cols.length >= grp.length) break; cols.push(r); }
+      cols.reverse(); cols.forEach(r => used.add(r));
+      grp.forEach((g, i) => { const r = cols[Math.min(i, cols.length - 1)]; if(!r) return; const dx = (r.x + r.width / 2) - (g.bb.x + g.bb.width / 2); g.t.setAttribute('x', +g.t.getAttribute('x') + dx); });
+    }
+    // si aún choca con otro nombre o con un regulador, lo corre a la izquierda y si no cabe, un poco más abajo
+    const boxes = others.map(t => t.getBBox()).concat([...svg.querySelectorAll('g.vf-line, g.vf-curve')].map(g => g.getBBox()).filter(r => r.height < 14));
+    const hit = (a, pad) => boxes.some(b => a.x < b.x + b.width + pad && a.x + a.width + pad > b.x && a.y < b.y + b.height && a.y + a.height > b.y);
+    // cada grupo de adornos se corre junto (mantiene el orden), de derecha a izquierda
+    const placed = [], clash = r => hit(r, 3) || placed.some(b => r.x < b.x + b.width + 3 && r.x + r.width + 3 > b.x && r.y < b.y + b.height && r.y + r.height > b.y);
+    const groups = [...byX.values()].sort((p, q) => q[0].t.getBBox().x - p[0].t.getBBox().x);
+    for(const grp of groups){
+      const ts = grp.map(g => g.t), move = (dx, dy) => ts.forEach(t => { t.setAttribute('x', +t.getAttribute('x') + dx); if(dy) t.setAttribute('y', +t.getAttribute('y') + dy); });
+      for(let i = ts.length - 2; i >= 0; i--){ const a = ts[i].getBBox(), b = ts[i + 1].getBBox(), gap = a.x + a.width + 2.5 - b.x; if(gap > 0) ts[i].setAttribute('x', +ts[i].getAttribute('x') - gap); }
+      const any = () => ts.some(t => clash(t.getBBox()));
+      let k = 0; while(any() && k < 12){ move(-1.5, 0); k++; }
+      if(any()){ move(k * 1.5, 0); const h = ts[0].getBBox().height; for(let j = 0; j < 4 && any(); j++) move(0, h * .9); }
+      ts.forEach(t => placed.push(t.getBBox()));
+    }
+  }
+}
+function addNames(xml){
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if(doc.querySelector('parsererror')) throw new Error('El archivo no es un MusicXML válido.');
+  let n = 0, fixed = 0;
+  const STEPN = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
+  const nameOf = p => { const step = p.querySelector('step').textContent.trim(), alt = +(p.querySelector('alter') || { textContent:0 }).textContent;
+    return (mode === 'sol' ? SOL[step] : step) + (alt > 0 ? '#'.repeat(alt) : alt < 0 ? 'b'.repeat(-alt) : ''); };
+  const midiOf = p => (+p.querySelector('octave').textContent + 1) * 12 + STEPN[p.querySelector('step').textContent.trim()] + +((p.querySelector('alter') || {}).textContent || 0);
+  // quita nombres que puso antes el Note-Namer (los de arriba van como texto)
+  doc.querySelectorAll('direction[id^="nn-"]').forEach(d => d.remove());
+  // sin título en el archivo: se usa el título escrito en la hoja original o, si no hay, el nombre del archivo
+  const root = doc.documentElement, hasT = [...doc.querySelectorAll('work > work-title, score-partwise > movement-title')].some(t => t.textContent.trim());
+  if(!hasT){ const cw = doc.querySelector('credit credit-type') && [...doc.querySelectorAll('credit')].find(c => (c.querySelector('credit-type') || {}).textContent === 'title');
+    const t = (cw && cw.querySelector('credit-words') ? cw.querySelector('credit-words').textContent : fname.replace(/[-_]+/g, ' ')).trim();
+    let mt = doc.querySelector('score-partwise > movement-title'); if(!mt){ mt = doc.createElement('movement-title'); const w = doc.querySelector('score-partwise > work, score-partwise > movement-number'); root.insertBefore(mt, w ? w.nextSibling : root.firstChild); } mt.textContent = t; }
+  const clearOld = note => { const old = note.querySelector('lyric[name="nota"]') || note.querySelector('lyric'); let t = null; if(old){ const x = old.querySelector('text'); t = x ? x.textContent.trim() : null; old.remove(); } return t; };
+  const addLyric = (note, name, num) => { const ly = doc.createElement('lyric'); ly.setAttribute('number', String(num)); ly.setAttribute('name', 'nota');
+    ly.innerHTML = '<syllabic>single</syllabic><text>' + name + '</text>'; const after = note.querySelector('play, listen'); after ? note.insertBefore(ly, after) : note.appendChild(ly); };
+  let did = 0;
+  for(const part of doc.querySelectorAll('part')) for(const m of part.querySelectorAll(':scope > measure')){
+    // agrupa las notas que suenan juntas en el mismo pentagrama (acordes y voces), y cada adorno aparte
+    let t = 0, lastOn = 0, head = null, gi = 0, run = 0; const groups = new Map();
+    for(const el of m.children){
+      if(el.tagName === 'backup'){ t -= +el.querySelector('duration').textContent; continue; }
+      if(el.tagName === 'forward'){ t += +el.querySelector('duration').textContent; continue; }
+      if(el.tagName !== 'note') continue;
+      const chord = !!el.querySelector(':scope > chord'), grace = !!el.querySelector(':scope > grace'), dur = +((el.querySelector(':scope > duration') || {}).textContent || 0);
+      if(!chord){ head = el; lastOn = t; if(grace){ gi++; run++; } else run = 0; }
+      const on = chord ? lastOn : t; if(!chord && !grace) t += dur;
+      const p = el.querySelector('pitch'); if(!p) continue;
+      const staff = (el.querySelector(':scope > staff') || { textContent:'1' }).textContent.trim();
+      const key = staff + '|' + on + '|' + (grace ? 'g' + gi : 'n');
+      if(!groups.has(key)) groups.set(key, { staff, head, run, items:[] });
+      groups.get(key).items.push({ el, p, midi:midiOf(p) });
+    }
+    for(const [key, g] of groups){
+      g.items.sort((x, y) => x.midi - y.midi);
+      g.items.forEach(it => { const prev = clearOld(it.el); it.prev = prev; });
+      // todos abajo: la nota más alta en la primera línea, la más baja al final
+      const isGrace = key.includes('|g');
+      // la misma nota escrita en dos voces (pasa en los cruces de pentagrama) se nombra una sola vez
+      const seen = new Set(); g.items = g.items.reverse().filter(it => !seen.has(it.midi) && seen.add(it.midi));
+      g.items.forEach((it, i) => { const nm = nameOf(it.p); if(it.prev && it.prev !== nm) fixed++; addLyric(it.el, (isGrace ? GRACE_MARK.repeat(g.run) : '') + nm, i + 1); n++; });
+    }
+  }
+  // particella: se deja solo el instrumento elegido
+  if(solo >= 0){ const keep = doc.querySelectorAll('part')[solo];
+    if(keep){ doc.querySelectorAll('part').forEach(pt => { if(pt !== keep) pt.remove(); });
+      doc.querySelectorAll('part-list > score-part').forEach(sp => { if(sp.id !== keep.id) sp.remove(); }); doc.querySelectorAll('part-list > part-group').forEach(g => g.remove()); } }
+  // saltos de línea movidos a mano con las flechas: reemplazan a los del archivo
+  const ed = EDITS[solo];
+  // en una particella no sirven los saltos de línea de la partitura completa: cortarían los silencios largos en pedacitos
+  if((solo >= 0 || fill) && !ed) doc.querySelectorAll('print').forEach(pr => { pr.removeAttribute('new-system'); pr.removeAttribute('new-page'); if(fill) pr.querySelectorAll('system-layout, page-layout, staff-layout').forEach(x => x.remove()); });
+  if(ed) for(const pt of doc.querySelectorAll('part')) [...pt.querySelectorAll(':scope > measure')].forEach((m, i) => {
+    let pr = m.querySelector(':scope > print'); if(pr){ pr.removeAttribute('new-system'); pr.removeAttribute('new-page'); }
+    if(i && ed.has(i)){ if(!pr){ pr = doc.createElement('print'); m.insertBefore(pr, m.firstChild); } pr.setAttribute('new-system', 'yes'); } });
+  // silencios de varios compases: los compases de silencio seguidos se juntan en un bloque con el número encima,
+  // y el bloque se corta donde empieza una sección (doble barra, marca de ensayo, cambio de compás o de tonalidad, repetición) o una línea nueva
+  if(!noRests) try{ const pl = [...doc.querySelectorAll('part')].map(pt => [...pt.querySelectorAll(':scope > measure')]), ms = pl[0] || [];
+    const quiet = m => !m || ([...m.querySelectorAll(':scope > note')].every(nt => nt.querySelector(':scope > rest')) && !m.querySelector(':scope > harmony, :scope > figured-bass, barline repeat, barline ending, fermata')
+      && [...m.querySelectorAll(':scope > direction direction-type > *')].every(x => /^(rehearsal|segno|coda|dynamics|words|wedge|dashes|bracket|pedal|octave-shift|other-direction)$/.test(x.tagName)));
+    const changes = m => m && m.querySelector(':scope > attributes clef, :scope > attributes key, :scope > attributes time');
+    const cut = i => { if(!i) return true; const m = ms[i], prev = ms[i - 1];
+      if(m.querySelector(':scope > print[new-system="yes"], :scope > print[new-page="yes"], rehearsal, segno, coda')) return true;
+      const bl = prev && prev.querySelector('barline[location="right"] bar-style');
+      return !!(bl && /light-light|light-heavy|heavy/.test(bl.textContent)) || pl.some(pm => changes(pm[i])); };
+    const runs = []; let a = -1;
+    ms.forEach((m, i) => { const ok = pl.every(pm => quiet(pm[i]));
+      if(ok && a >= 0 && !cut(i)) return; if(a >= 0 && i - a > 1) runs.push([a, i - a]); a = ok ? i : -1; });
+    if(a >= 0 && ms.length - a > 1) runs.push([a, ms.length - a]);
+    for(const [i, len] of runs) for(const pm of pl){ const m = pm[i]; if(!m) continue;
+      let at = m.querySelector(':scope > attributes'); if(!at){ at = doc.createElement('attributes'); const pr = m.querySelector(':scope > print'); m.insertBefore(at, pr ? pr.nextSibling : m.firstChild); }
+      at.querySelectorAll('measure-style').forEach(x => x.remove());
+      const st = doc.createElement('measure-style'), mr = doc.createElement('multiple-rest'); mr.textContent = String(len); st.appendChild(mr); at.appendChild(st); } }catch(e){}
+  // ordenar: cada sección (marca de ensayo, doble barra, cambio de compás o de tonalidad) empieza en una línea nueva
+  // ordenar: se ignoran los saltos de línea y de página del archivo original, para llenar mejor cada hoja
+  const grid = (tidy || fill) && !ed;
+  if(grid) doc.querySelectorAll('print').forEach(pr => { pr.removeAttribute('new-system'); pr.removeAttribute('new-page'); pr.querySelectorAll('system-layout, page-layout, staff-layout').forEach(x => x.remove()); if(!pr.attributes.length && !pr.children.length) pr.remove(); });
+  BRK = [];
+  if(grid){ const parts = [...doc.querySelectorAll('part')].map(pt => [...pt.querySelectorAll(':scope > measure')]), ms = parts[0] || [], starts = new Set();
+    ms.forEach((m, i) => { if(!i) return;
+      const prev = ms[i - 1], bl = prev.querySelector('barline[location="right"] bar-style');
+      // una doble barra es sección nueva; una barra de repetición o una casilla de 2ª vez no lo es
+      const rep = prev.querySelector('barline[location="right"] repeat'), volta = [...m.querySelectorAll('ending[type="start"]')].some(e => !/^1\b/.test(e.getAttribute('number') || ''));
+      if((bl && !rep && !volta && /light-light|light-heavy/.test(bl.textContent)) || m.querySelector('rehearsal, segno, coda') || m.querySelector('attributes time, attributes key')) starts.add(i); });
+    // cuántas cosas pasan en el compás (en todos los pentagramas juntos)
+    const onsets = i => { const on = new Set(); for(const pm of parts){ const m = pm[i]; if(!m) continue; let t = 0;
+        for(const el of m.children){ if(el.tagName === 'backup') t -= +el.querySelector('duration').textContent; else if(el.tagName === 'forward') t += +el.querySelector('duration').textContent;
+          else if(el.tagName === 'note' && !el.querySelector(':scope > chord, :scope > grace')){ on.add(t); t += +((el.querySelector(':scope > duration') || {}).textContent || 0); } } }
+      return Math.max(1, on.size); };
+    // 4 compases por sistema (como las partituras de Soundfalya en Finale), contando desde el inicio de cada sección;
+    // si la música es densa el sistema lleva menos (nunca menos de 2), y FORCE guarda los cortes que hicieron falta al dibujar
+    // un bloque de silencios cuenta como un solo compás y no se corta por dentro
+    const hidden = new Set(); ms.forEach((m, i) => { const mr = m.querySelector(':scope > attributes measure-style multiple-rest'); if(mr) for(let j = 1; j < +mr.textContent; j++) hidden.add(i + j); });
+    let k = 0, load = 0;
+    ms.forEach((m, i) => { if(hidden.has(i)) return; const w = onsets(i) + 2;
+      if(i && (starts.has(i) || FORCE.has(i) || k >= perSys || (k >= MIN_SYSTEM && load + w > SYSTEM_LOAD))){ BRK.push(i); k = 0; load = 0; } k++; load += w; });
+    for(const pm of parts) for(const i of BRK){ const m = pm[i]; if(!m) continue; let pr = m.querySelector(':scope > print');
+      if(!pr){ pr = doc.createElement('print'); m.insertBefore(pr, m.firstChild); } pr.setAttribute('new-system', 'yes'); } }
+  const view = new XMLSerializer().serializeToString(doc);
+  return { xml:view.split(GRACE_MARK).join(''), view, n, fixed };
+}
+// vista de página completa: cada hoja A4 entra entera en la pantalla
+const PAGE_W = 794;
+// tamaño de hoja: carta (por defecto) o A4; la pantalla y el PDF usan la misma
+const PAPER = { Letter:{ fmt:'Letter_P', w:215.9, h:279.4, pdf:'letter' }, A4:{ fmt:'A4_P', w:210, h:297, pdf:'a4' } };
+try{ const v = localStorage.getItem('nn-paper'); if(PAPER[v]) paper = v; }catch(e){}
+function fitPage(){
+  const sh = $('sheet'), box = $('sheetBox'), gl = document.querySelector('.glass'); if(!sh.firstChild) return;
+  // en pantalla completa la hoja ocupa todo el ancho y se recorre hacia abajo; si no, la hoja entera entra en la pantallita
+  const k = isFull() ? Math.min(1.5, (gl.clientWidth - 28) / PAGE_W) : Math.min(1, (gl.clientHeight - 28) / (PAGE_W * PAPER[paper].h / PAPER[paper].w), (gl.clientWidth - 28) / PAGE_W);
+  sh.style.transform = 'scale(' + k + ')'; box.style.width = Math.ceil(PAGE_W * k) + 'px'; box.style.height = Math.ceil(sh.scrollHeight * k) + 'px';
+}
+let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitPage, 200); });
+// botón de pantalla completa: muestra solo la partitura (en iPhone, sin pantalla completa real, la pantallita cubre la página)
+const scr = document.querySelector('.screen');
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement || scr.classList.contains('fs'));
+function fsShow(){ const on = isFull(); $('fsBtn').innerHTML = on ? '✕ <span>Salir</span>' : '⛶ <span>Pantalla completa</span>'; $('fsBtn').title = on ? 'Salir de pantalla completa' : 'Pantalla completa'; document.body.style.overflow = scr.classList.contains('fs') ? 'hidden' : ''; setTimeout(fitPage, 60); }
+$('fsBtn').onclick = () => {
+  if(scr.classList.contains('fs')){ scr.classList.remove('fs'); return fsShow(); }
+  if(document.fullscreenElement || document.webkitFullscreenElement) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  const req = scr.requestFullscreen || scr.webkitRequestFullscreen;
+  if(req) Promise.resolve(req.call(scr)).catch(() => { scr.classList.add('fs'); fsShow(); }); else { scr.classList.add('fs'); fsShow(); } };
+document.addEventListener('fullscreenchange', fsShow); document.addEventListener('webkitfullscreenchange', fsShow);
+addEventListener('keydown', e => { if(e.key === 'Escape' && scr.classList.contains('fs')){ scr.classList.remove('fs'); fsShow(); } });
+// hojas compactas: márgenes y espacios justos, notas un poco más chicas, más sistemas por página
+const PAGE_ZOOM = .8, PER_SYSTEM = 4, MIN_SYSTEM = 2, SYSTEM_LOAD = 34, MIN_ZOOM = .45;
+let zoom = PAGE_ZOOM;
+function compact(o){ const r = o.EngravingRules; if(!r) return;
+  // márgenes seguros para imprimir: unos 12 mm por lado, sin importar el tamaño de las notas (la impresora corta lo que queda muy al borde)
+  const mm = PAPER[paper].w / (PAGE_W / (10 * zoom)), M = 12 / mm;
+  Object.assign(r, { PageTopMargin:M, PageBottomMargin:M + 4, PageLeftMargin:M, PageRightMargin:M, MinimumDistanceBetweenSystems:1.5, MinSkyBottomDistBetweenSystems:1.5,
+    StaffDistance:5, BetweenStaffDistance:4, TitleTopDistance:M, TitleBottomDistance:2, SheetTitleHeight:3.6, SystemComposerDistance:3 });
+  // particella (un solo pentagrama): más aire bajo el título y entre líneas, para que no quede todo amontonado arriba
+  if(solo >= 0) Object.assign(r, { PageTopMargin:M + 2, TitleBottomDistance:3.5, SystemComposerDistance:5, MinimumDistanceBetweenSystems:9, MinSkyBottomDistBetweenSystems:6 });
+  // compases juntos: si una línea armada a mano no cabe, sus notas se juntan (el tamaño de las notas no cambia)
+  const sq = [[.85, 3, 2], [.65, 1.8, 1.5], [.5, 1, 1.1]][tight] || [.5, 1, 1.1];
+  Object.assign(r, { VoiceSpacingMultiplierVexflow:sq[0], VoiceSpacingAddendVexflow:sq[1], MinNoteDistance:sq[2] });
+  // letras en Edwin (como MuseScore); los nombres de nota un poco más chicos porque Edwin es más ancha
+  Object.assign(r, { DefaultFontFamily:'Edwin', LyricsHeight:1.8 });
+  o.zoom = zoom; }
+// se espera a que Edwin esté cargada antes de dibujar, para que las medidas de los textos salgan bien
+const EDWIN = [['normal', 'Edwin-Roman', '400 12px Edwin'], ['bold', 'Edwin-Bold', '700 12px Edwin'], ['italic', 'Edwin-Italic', 'italic 400 12px Edwin'], ['bolditalic', 'Edwin-BdIta', 'italic 700 12px Edwin']];
+const fontsReady = Promise.race([Promise.all(EDWIN.map(f => document.fonts.load(f[2]))).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+// para el PDF vectorial, Edwin se incrusta en el archivo (así se ve igual en cualquier computador)
+let edwinPdf = null;
+const edwinData = () => edwinPdf || (edwinPdf = Promise.all(EDWIN.map(async ([st, f]) => { const r = await fetch('fonts/edwin/' + f + '.ttf'); if(!r.ok) throw new Error(f); const b = new Uint8Array(await r.arrayBuffer());
+  let s = ''; for(let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return [st, f, btoa(s)]; })).catch(() => (edwinPdf = null, [])));
+// líneas que deberían salir: las de la regla de 4 compases, o las que se armaron moviendo compases
+function overflow(o){ const ed = EDITS[solo], want = new Set([0, ...(ed ? ed : BRK)]);
+  try{ for(const pg of o.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm && !want.has(gm.parentSourceMeasure.measureListIndex)) return true; } }catch(e){} return false; }
+function rebalance(o){
+  // llenar hoja: si una línea no cupo, primero se juntan sus notas; solo como último recurso se achica todo
+  if(fill && !tidy){ if(auto && !EDITS[solo]) return false; if(!overflow(o)) return false;
+    if(tight < 2){ tight++; return true; } if(zoom > READ_MIN + 1e-9){ zoom = Math.max(READ_MIN, +(zoom - .05).toFixed(2)); return true; } return false; }
+  let firsts = [];
+  try{ for(const pg of o.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm) firsts.push(gm.parentSourceMeasure.measureListIndex); } }catch(e){ return false; }
+  if(!tidy){ // modo original: se respetan los saltos del archivo; si el programa tuvo que cortar más líneas, se achica la hoja
+    const own = new Set([0]); try{ const d = new DOMParser().parseFromString(view, 'application/xml'), pt = d.querySelector('part');
+      if(pt) [...pt.querySelectorAll(':scope > measure')].forEach((m, i) => { const pr = m.querySelector(':scope > print'); if(pr && /yes/.test((pr.getAttribute('new-system') || '') + (pr.getAttribute('new-page') || ''))) own.add(i); }); }catch(e){}
+    if(firsts.some(f => !own.has(f)) && zoom > MIN_ZOOM){ zoom = Math.max(MIN_ZOOM, zoom - .1); return true; } return false; }
+  const cuts = new Set([0, ...BRK]), sorted = [0, ...BRK].sort((x, y) => x - y); let more = false, small = false;
+  for(const f of firsts){ if(cuts.has(f)) continue;
+    const gs = sorted.filter(x => x < f).pop() || 0, ge = sorted.find(x => x > f) || (gs + PER_SYSTEM), mid = gs + Math.ceil((ge - gs) / 2);
+    // un grupo de 4 o más se parte en dos mitades; uno de 2 o 3 no se parte: se achica la hoja para que quepa
+    if(ge - gs >= 2 * MIN_SYSTEM && !FORCE.has(mid)){ FORCE.add(mid); more = true; } else small = true; }
+  if(small && zoom > MIN_ZOOM){ zoom = Math.max(MIN_ZOOM, zoom - .1); more = true; }
+  return more; }
+// llenar hoja: se busca el tamaño más grande que no agrega hojas (la partitura ocupa toda la hoja en vez de quedar arriba)
+const MAX_ZOOM = 1.6, nPages = o => { try{ return o.GraphicSheet.MusicPages.length; }catch(e){ return 0; } };
+// tamaño más legible: lo más grande que cabe en una hoja con 4 compases por línea;
+// si para caber en una hoja quedaría muy chico (bajo READ_MIN), se usan más hojas con el tamaño más grande que las llena
+const READ_MIN = .6;
+// cuánto de la primera hoja ocupa la música (0 a 1)
+function used(o){ try{ const pg = o.GraphicSheet.MusicPages[0], sy = pg.MusicSystems[pg.MusicSystems.length - 1], ps = sy.PositionAndShape, svg = $('sheet').querySelector('svg');
+  return (ps.AbsolutePosition.y + ps.BorderBottom) * 10 * zoom / svg.height.baseVal.value; }catch(e){ return 1; } }
+function fitZoom(o){ if(!fill || !auto || EDITS[solo]) return; tight = 0;
+  const at = z => { zoom = +z.toFixed(2); compact(o); o.render(); return { p:nPages(o), ok:!overflow(o) }; };
+  let r = at(zoom);
+  if(r.p === 1 && r.ok){ // cabe en una hoja: se agranda mientras siga cabiendo
+    for(const step of [.1, .05]){ let best = zoom; for(let z = best + step; z <= MAX_ZOOM + 1e-9; z += step){ const q = at(z); if(q.p > 1 || !q.ok) break; best = zoom; } if(zoom !== best) at(best); }
+    return; }
+  if(r.p <= 3){ // se intenta que quepa en una hoja, sin bajar del mínimo legible
+    for(let z = zoom - .05; z >= READ_MIN - 1e-9; z -= .05){ r = at(z); if(r.p === 1 && r.ok) return; } }
+  // más de una hoja: nunca bajo el mínimo legible (si la música es muy densa, la línea lleva menos compases),
+  // y luego lo más grande que no agregue hojas
+  if(zoom > READ_MIN + 1e-9 && !r.ok) r = at(READ_MIN);
+  else if(zoom < READ_MIN - 1e-9) r = at(READ_MIN);
+  const P = r.p, base = r.ok; let best = zoom;
+  if(P <= 3) for(let z = best + .05; z <= PAGE_ZOOM + 1e-9; z += .05){ const q = at(z); if(q.p > P || (base && !q.ok)) break; best = zoom; }
+  if(zoom !== best) at(best); }
+function zoomUI(){ $('zLbl').textContent = Math.round(zoom / PAGE_ZOOM * 100) + '%'; $('fillB').textContent = fill ? '▣ Llenar hoja' : '▤ Original';
+  $('fillB').title = fill ? 'La partitura llena la hoja. Toca para volver a la diagramación original del archivo' : 'Diagramación original del archivo. Toca para que la partitura llene la hoja'; }
+async function render(keepParts, pass){
+  if(!src) return; stop(); await fontsReady;
+  const r = addNames(src); out = r.xml; view = r.view;
+  $('empty').hidden = true; $('sheet').innerHTML = ''; $('sheet').style.transform = '';
+  osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay('sheet', { backend:'svg', drawTitle:true, drawComposer:true, drawPartNames:true, autoResize:false, pageFormat:PAPER[paper].fmt, pageBackgroundColor:'#FFFFFF', autoGenerateMultipleRestMeasuresFromRestMeasures:tidy, newSystemFromXML:true, followCursor:false, cursorsOptions:[{ type:0, color:'#e0403a', alpha:.45, follow:false }],
+    coloringMode: colors ? opensheetmusicdisplay.ColoringModes.CustomColorSet : opensheetmusicdisplay.ColoringModes.XML, coloringSetCustom:COL, coloringEnabled:colors, colorStemsLikeNoteheads:colors });
+  // si el dibujo falla por alguna marca rara del archivo, se reintenta sin marcas de sonido y luego sin indicaciones
+  let note = '';
+  for(const [k, sel] of [['', null], [' (sin marcas de tempo)', 'sound'], [' (sin indicaciones de dinámica ni tempo)', 'direction, sound']]){
+    if(sel){ const d = new DOMParser().parseFromString(view, 'application/xml'); d.querySelectorAll(sel).forEach(x => { if(!(x.tagName === 'direction' && x.id && x.id.startsWith('nn-'))) x.remove(); });
+      view = new XMLSerializer().serializeToString(d); out = view.split(GRACE_MARK).join(''); $('sheet').innerHTML = ''; }
+    try{ await osmd.load(view); compact(osmd); osmd.render(); note = k; break; }catch(e){ if(sel === 'direction, sound') throw e; }
+  }
+  // si un sistema no cupo y el programa lo cortó solo, se reparte ese grupo en partes parejas y se dibuja de nuevo
+  if((pass || 0) < 6 && rebalance(osmd)) return render(keepParts, (pass || 0) + 1);
+  fitZoom(osmd);
+  // pieza corta que deja media hoja vacía con 4 compases por línea: se prueba con 3 por línea, que permite notas más grandes
+  if(fill && auto && !EDITS[solo] && perSys > 3 && nPages(osmd) === 1 && used(osmd) < .6){ perSys--; zoom = PAGE_ZOOM; return render(keepParts, (pass || 0) + 1); }
+  zoomUI();
+  shiftGrace($('sheet')); fitPage(); showSel();
+  if(!keepParts){ const sc = parseScore(src); parts = sc.parts; tempo = sc.tempo; $('tempo').value = tempo; partsUI(); soloUI(); }
+  st(r.n + ' notas con nombre' + (r.fixed ? ' · ' + r.fixed + ' corregidas' : '') + note + '.');
+}
+async function load(text, name){ src = text; FORCE = new Set(); zoom = PAGE_ZOOM; fill = true; auto = true; tight = 0; perSys = 4; solo = -1; EDITS = {}; sel = null; noRests = false; fname = (name || 'partitura').replace(/\.(musicxml|xml|mxl)$/i, '');
+  // los instrumentos se leen antes de dibujar, así el selector de particellas aparece aunque el dibujo falle
+  try{ const sc = parseScore(src); parts = sc.parts; tempo = Math.round(sc.tempo); $('tempo').value = tempo; }catch(e){ parts = []; } partsUI(); soloUI();
+  try{ await render(true); }
+  catch(e){ // si falla con los bloques de silencio, se dibuja sin ellos
+    noRests = true; try{ await render(true); }catch(e2){ st(e2.message || 'No pude leer el archivo.'); } } }
+async function readFile(f){
+  const buf = await f.arrayBuffer(), u = new Uint8Array(buf);
+  const dec = x => { if(x[0] === 0xFF && x[1] === 0xFE) return new TextDecoder('utf-16le').decode(x); if(x[0] === 0xFE && x[1] === 0xFF) return new TextDecoder('utf-16be').decode(x); return new TextDecoder('utf-8').decode(x).replace(/^﻿/, ''); };
+  if(!(u[0] === 0x50 && u[1] === 0x4B)) return dec(u);
+  const z = await JSZip.loadAsync(buf), c = z.file('META-INF/container.xml');
+  let path = null; if(c){ const m = (await c.async('string')).match(/full-path="([^"]+)"/); if(m) path = decodeURIComponent(m[1]); }
+  if(!path || !z.file(path)) path = Object.keys(z.files).find(n => /\.(xml|musicxml)$/i.test(n) && !n.startsWith('META-INF') && !z.files[n].dir);
+  if(!path) throw new Error('No encontré la partitura dentro del .mxl.');
+  return dec(await z.file(path).async('uint8array'));
+}
+$('play').onclick = play; $('dlp').onclick = pdf;
+$('tempo').onchange = () => { tempo = Math.max(30, Math.min(240, +$('tempo').value || 100)); if(playing){ stop(); play(); } };
+$('up').onclick = () => $('file').click();
+
+// biblioteca: partituras de dominio público (MuseTrainer) publicadas junto a la página
+const LIB = [{"f": "J._S._Bach_-_Air_on_the_G_String_Piano_arrangement.mxl", "t": "Air", "c": "J. S. Bach", "m": 37}, {"f": "Arabesque_L._66_No._1_in_E_Major.mxl", "t": "Arabesque No. 1 in E Major", "c": "Claude Achille Debussy", "m": 107}, {"f": "Ave_Maria_D839_-_Schubert_-_Solo_Piano_Arrg..mxl", "t": "Ave Maria", "c": "Schubert", "m": 17}, {"f": "Bach_Minuet_in_G_Major_BWV_Anh._114.mxl", "t": "Bach Minuet in G Major BWV Anh. 114", "c": "", "m": 32}, {"f": "Bach_Toccata_and_Fugue_in_D_Minor_Piano_solo.mxl", "t": "Bach Toccata and Fugue in D Minor Piano solo", "c": "", "m": 143}, {"f": "Chopin_-_Ballade_no._1_in_G_minor_Op._23.mxl", "t": "Ballade I", "c": "Chopin", "m": 262}, {"f": "Beethoven_Symphony_No._5_1st_movement_Piano_solo.mxl", "t": "Beethoven Symphony No. 5 1st movement Piano solo", "c": "", "m": 504}, {"f": "Bella_Ciao.mxl", "t": "Bella Ciao - Piano", "c": "", "m": 38}, {"f": "Canon_in_D.mxl", "t": "Canon in D", "c": "Johann Pachelbel", "m": 102}, {"f": "Canon_in_D_3.mxl", "t": "Canon in D", "c": "Johann Pachelbel", "m": 53}, {"f": "Canon_in_D_easy.mxl", "t": "Canon in D", "c": "Pachelbel", "m": 49}, {"f": "Carol_of_the_Bells_easy_piano.mxl", "t": "Carol of the Bells easy piano", "c": "", "m": 40}, {"f": "Chopin_-_Nocturne_Op._9_No._1.mxl", "t": "Chopin - Nocturne Op. 9 No. 1", "c": "", "m": 86}, {"f": "Clair_de_Lune__Debussy.mxl", "t": "Clair de Lune", "c": "Claude Debussy", "m": 72}, {"f": "Clair_de_lune_-_Claude_Debussy.mxl", "t": "Claire de lune", "c": "Claude Debussy", "m": 72}, {"f": "Dance_of_the_sugar_plum_fairy.mxl", "t": "Dance Of the Sugar Plum Fairy", "c": "Tchaikovsky", "m": 53}, {"f": "DANSE_VILLAGEOISE_Beethoven.mxl", "t": "DANSE VILLAGEOISE Beethoven", "c": "", "m": 61}, {"f": "Erik_Satie_-_Gymnopedie_No.1.mxl", "t": "Erik Satie - Gymnopedie No.1", "c": "", "m": 47}, {"f": "Flight_of_the_Bumblebee.mxl", "t": "Flight of the Bumblebee", "c": "", "m": 101}, {"f": "Fur_Elise_Easy_Piano.mxl", "t": "Fur Elise", "c": "", "m": 22}, {"f": "Fur_Elise_-_Beethoven_-_for_beginner_piano.mxl", "t": "Fur Elise - Beethoven - for beginner piano", "c": "", "m": 24}, {"f": "Fur_Elise.mxl", "t": "Für Elise in A Minor", "c": "Ludwig van Beethoven", "m": 106}, {"f": "G_Minor_Bach.mxl", "t": "G minor", "c": "J.S. Bach", "m": 66}, {"f": "G_Minor_Bach_Original.mxl", "t": "G Minor Bach", "c": "Lyo Ni", "m": 66}, {"f": "Gnossienne_No._1.mxl", "t": "Gnossienne No. 1", "c": "Erik Satie", "m": 11}, {"f": "Greensleeves_for_Piano_easy_and_beautiful.mxl", "t": "Greensleeves", "c": "Unknown", "m": 33}, {"f": "Gymnopdie_No._1__Satie.mxl", "t": "Gymnopédie No. 1", "c": "Erik Satie", "m": 78}, {"f": "Happy_Birthday_To_You_C_Major.mxl", "t": "Happy Birthday To You C Major", "c": "", "m": 8}, {"f": "Hungarian_Dance_No_5_in_G_Minor.mxl", "t": "Hungarian Dance No. 5 in G Minor", "c": "Johannes Brahms", "m": 102}, {"f": "La_Campanella_-_Grandes_Etudes_de_Paganini_No._3_-_Franz_Liszt.mxl", "t": "La Campanella", "c": "Franz Liszt", "m": 150}, {"f": "Lacrimosa_-_Requiem.mxl", "t": "Lacrimosa - Requiem", "c": "", "m": 32}, {"f": "Liebestraum_No._3_in_A_Major.mxl", "t": "Liebestraum No. 3 in A♭ Major", "c": "Franz Liszt", "m": 88}, {"f": "Maple_Leaf_Rag_Scott_Joplin.mxl", "t": "Maple Leaf Rag Scott Joplin", "c": "", "m": 85}, {"f": "Minuet_in_G_Major_Bach.mxl", "t": "Minuet in G Major Bach", "c": "", "m": 32}, {"f": "moonlight_sonata_3rd_movement.mxl", "t": "Moonlight sonata", "c": "l.v.beethoven", "m": 201}, {"f": "Mozart_-_Piano_Sonata_No._16_-_Allegro.mxl", "t": "Mozart - Piano Sonata No. 16 - Allegro", "c": "", "m": 73}, {"f": "Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl", "t": "Nocturne  Op.9  No.2", "c": "Fredrik Chopin", "m": 38}, {"f": "Nocturne_in_C_sharp_Minor.mxl", "t": "Nocturne in C sharp Minor", "c": "Chopin", "m": 65}, {"f": "Nocturne_No._20_in_C_Minor.mxl", "t": "Nocturne No. 20 in C Minor", "c": "", "m": 65}, {"f": "Ode_to_Joy_Easy_variation.mxl", "t": "Ode to Joy Easy variation", "c": "", "m": 17}, {"f": "Passacaglia.mxl", "t": "Passacaglia", "c": "", "m": 74}, {"f": "Passacaglia2.mxl", "t": "Passacaglia2", "c": "", "m": 74}, {"f": "Piano_Sonata_No._11_K._331_3rd_Movement_Rondo_alla_Turca.mxl", "t": "Piano Sonata No. 11 K. 331 3rd Movement Rondo alla Turca", "c": "", "m": 137}, {"f": "Prelude_I_in_C_major_BWV_846_-_Well_Tempered_Clavier_First_Book.mxl", "t": "Prelude I in C major BWV 846 - Well Tempered Clavier First Book", "c": "", "m": 34}, {"f": "Prelude_No._2_BWV_847_in_C_Minor.mxl", "t": "Prelude No. 2 BWV 847 in C Minor", "c": "", "m": 38}, {"f": "Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.mxl", "t": "Prélude in E Minor", "c": "Frédéric Chopin", "m": 26}, {"f": "Prlude_Opus_28_No._4_in_E_Minor__Chopin.mxl", "t": "Prélude in E Minor", "c": "Fréderic François Chopin", "m": 26}, {"f": "Sonata_No._16_1st_Movement_K._545.mxl", "t": "Sonata No. 16 1st Movement K. 545", "c": "", "m": 73}, {"f": "Sonate_No._14_Moonlight_1st_Movement.mxl", "t": "Sonate No. 14 Moonlight 1st Movement", "c": "", "m": 69}, {"f": "Sonate_No._14_Moonlight_3rd_Movement.mxl", "t": "Sonate No. 14 Moonlight 3rd Movement", "c": "", "m": 201}, {"f": "Sonate_No._8_Pathetique_2nd_Movement.mxl", "t": "Sonate No. 8 Pathetique 2nd Movement", "c": "", "m": 73}, {"f": "Schubert_Serenade_-_Standchen_-_By_Lizst.mxl", "t": "Song", "c": "Schubert", "m": 115}, {"f": "Swan_Lake.mxl", "t": "Swan Lake", "c": "Pyotr Ilyich Tchaikovsky", "m": 32}, {"f": "The_Entertainer_-_Scott_Joplin.mxl", "t": "The Entertainer - Scott Joplin", "c": "", "m": 92}, {"f": "The_Entertainer_-_Scott_Joplin_-_1902.mxl", "t": "The Entertainer.", "c": "Scott Joplin", "m": 92}, {"f": "12_Variations_of_Twinkle_Twinkle_Little_Star.mxl", "t": "Twinkle Twinkle Little Star", "c": "Mozart", "m": 325}, {"f": "WA_Mozart_Marche_Turque_Turkish_March_fingered.mxl", "t": "WA Mozart Marche Turque Turkish March fingered", "c": "", "m": 137}, {"f": "Waltz_in_A_MinorChopin.mxl", "t": "Waltz in A MinorChopin", "c": "", "m": 57}, {"f": "Waltz_of_the_Flowers.mxl", "t": "Waltz of the Flowers", "c": "Tchaikovsky", "m": 80}, {"f": "Waltz_Opus_64_No._2_in_C_Minor.mxl", "t": "Waltz Opus 64 No. 2 in C Minor", "c": "", "m": 194}];
+function libList(q){ q = (q || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const L = $('libL'); L.innerHTML = '';
+  LIB.filter(x => !q || (x.t + ' ' + x.c).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)).forEach(x => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'it';
+    const t = document.createElement('span'); t.textContent = x.t + (x.c ? ' · ' + x.c : ''); const m = document.createElement('small'); m.textContent = x.m + ' compases';
+    b.append(t, m); b.onclick = () => openLib(x); L.appendChild(b); }); }
+async function openLib(x){ $('lib').hidden = true; st('Abriendo ' + x.t + '…');
+  try{ const r = await fetch('lib/' + encodeURIComponent(x.f.replace(/\.mxl$/, '.txt'))); if(!r.ok) throw new Error('No pude abrir ' + x.t + '.');
+    const b64 = (await r.text()).trim(), bin = atob(b64), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const f = new File([u], x.f); load(await readFile(f), x.t.replace(/[\/:*?"<>|]+/g, '')); }
+  catch(e){ st(e.message || 'No pude abrir la partitura.'); } }
+$('libN').textContent = LIB.length;
+$('libBtn').onclick = () => { $('paste').hidden = true; $('lib').hidden = false; $('libQ').value = ''; libList(''); $('libQ').focus(); };
+$('libNo').onclick = () => { $('lib').hidden = true; };
+// subir la biblioteca a la carpeta "MuseTrainer – dominio público" del Drive de quien mira (con su permiso)
+const DRIVE_FOLDER = '1qtleKUrm8ywN33Bge1V-fixad6xowjlF';
+const mcpP = (window.claude && claude.use) ? claude.use('mcp').catch(() => null) : Promise.resolve(null);
+let driveBusy = false;
+$('libDrive').onclick = async () => {
+  if(driveBusy) return; const mcp = await mcpP;
+  if(!mcp){ st('Aquí no puedo conectarme a Drive. Abre el Note-Namer en claude.ai.'); return; }
+  driveBusy = true; $('libDrive').disabled = true; $('lib').hidden = true;
+  const have = new Set();
+  try{ let tok = null, k = 0;
+    do{ const r = await mcp.callTool('Google Drive', 'search_files', Object.assign({ query:"parentId = '" + DRIVE_FOLDER + "'", excludeContentSnippets:true, pageSize:100 }, tok ? { pageToken:tok } : {}));
+      const pl = r.payload || {}; (pl.files || pl.items || []).forEach(f => have.add(f.title || f.name)); tok = pl.nextPageToken || pl.next_page_token || null; }while(tok && ++k < 5);
+  }catch(e){ if(e && (e.code === 'server_not_connected' || e.code === 'needs_reauth')){ st('Conecta Google Drive en tu cuenta de Claude y vuelve a intentar.'); driveBusy = false; $('libDrive').disabled = false; return; } if(e && e.code === 'not_granted'){ st('Sin permiso para Drive: no subí nada.'); driveBusy = false; $('libDrive').disabled = false; return; } }
+  let ok = 0, skip = 0, bad = [];
+  for(let i = 0; i < LIB.length; i++){ const x = LIB[i];
+    if(have.has(x.f)){ skip++; continue; }
+    st('Subiendo a Drive ' + (i + 1) + '/' + LIB.length + ': ' + x.t + '…');
+    try{ const b64 = (await (await fetch('lib/' + encodeURIComponent(x.f.replace(/\.mxl$/, '.txt')))).text()).trim();
+      await mcp.callTool('Google Drive', 'create_file', { title:x.f, parentId:DRIVE_FOLDER, base64Content:b64, contentMimeType:'application/vnd.recordare.musicxml', disableConversionToGoogleType:true }); ok++; }
+    catch(e){ if(e && (e.code === 'not_granted' || e.code === 'consent_required')){ st('Sin permiso para Drive: subí ' + ok + '.'); break; } if(e && e.code === 'rate_limited'){ await new Promise(r => setTimeout(r, 4000)); i--; continue; } bad.push(x.t); }
+  }
+  if(!have.has('indice.csv')){ try{ const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    await mcp.callTool('Google Drive', 'create_file', { title:'indice.csv', parentId:DRIVE_FOLDER, textContent:'archivo,titulo,compositor,compases\n' + LIB.map(x => [x.f, x.t, x.c, x.m].map(q).join(',')).join('\n'), contentMimeType:'text/csv', disableConversionToGoogleType:true }); }catch(e){} }
+  st('Drive: ' + ok + ' subidas' + (skip ? ', ' + skip + ' ya estaban' : '') + (bad.length ? ', fallaron ' + bad.length + ' (' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? '…' : '') + ')' : '') + '. Carpeta «MuseTrainer – dominio público».');
+  driveBusy = false; $('libDrive').disabled = false; };
+$('libQ').oninput = e => libList(e.target.value);
+// pegar el texto MusicXML directo
+const titleOf = x => { const m = x.match(/<work-title>([^<]+)<\/work-title>/) || x.match(/<movement-title>([^<]+)<\/movement-title>/); return m ? m[1].trim().replace(/[\\/:*?"<>|]+/g, '').slice(0, 60) : 'partitura'; };
+function usePasted(x){ x = (x || '').trim().replace(/^﻿/, '');
+  if(!/<score-(partwise|timewise)[\s>]/.test(x)){ st('Ese texto no parece un MusicXML (falta <score-partwise>).'); return false; }
+  $('paste').hidden = true; load(x, titleOf(x)); return true; }
+$('pasteBtn').onclick = () => { $('lib').hidden = true; $('paste').hidden = false; $('pasteTxt').value = ''; $('pasteTxt').focus(); };
+$('pasteNo').onclick = () => { $('paste').hidden = true; };
+$('pasteOk').onclick = () => usePasted($('pasteTxt').value);
+document.addEventListener('paste', e => { if(e.target === $('pasteTxt') || /input|textarea/i.test(e.target.tagName)) return;
+  const x = e.clipboardData && e.clipboardData.getData('text'); if(x && /<score-(partwise|timewise)/.test(x)){ e.preventDefault(); usePasted(x); } });
+$('file').onchange = async e => { const f = e.target.files[0]; if(!f) return; load(await readFile(f), f.name); };
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { mode = b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); render(true); });
+document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { colors = b.dataset.c === '1'; document.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); render(true); });
+$('bigb').onclick = () => play();
+const dlP = (window.claude && claude.use) ? claude.use('downloads').catch(() => null) : Promise.resolve(null);
+async function saveFile(name, blob){
+  const d = await dlP;
+  if(d){ try{ await d.save({ filename:name, data:blob }); return true; }catch(e){ if(e && e.code === 'declined') return false; if(e && e.code === 'rate_limited'){ st('Espera un momento y vuelve a intentar.'); return false; } } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true;
+}
+$('dl').onclick = async () => { if(!out){ st('Primero sube una partitura.'); return; }
+  const z = new JSZip(), inner = outName() + '.musicxml';
+  z.file('mimetype', 'application/vnd.recordare.musicxml', { compression:'STORE' });
+  z.file('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<container><rootfiles><rootfile full-path="' + inner + '" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>');
+  z.file(inner, out);
+  const b = await z.generateAsync({ type:'blob', compression:'DEFLATE' });
+  const d = await dlP;
+  if(d){ try{ await d.save({ filename:outName() + '.mxl', data:b }); st('MXL listo.'); return; }catch(e){ if(e && e.code === 'declined') return; if(e && e.code === 'rate_limited'){ st('Espera un momento y vuelve a intentar.'); return; } if(e && e.code === 'rejected_extension'){ if(await saveFile(outName() + '.mxl.zip', b)) st('Listo. Si termina en .zip, bórrale ".zip" y queda como .mxl.'); return; } } }
+  if(await saveFile(outName() + '.mxl', b)) st('MXL listo.'); };
+const glass = document.querySelector('.glass');
+glass.addEventListener('dragover', e => { e.preventDefault(); }); glass.addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if(f) load(await readFile(f), f.name); });
+/* ---------- reproductor: lee todas las partes del MusicXML y las toca con WebAudio ---------- */
+const STEP = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
+const TIMBRE = [['triangle', 1], ['square', .45], ['sawtooth', .4], ['sine', 1.1], ['triangle', .9], ['square', .4]];
+let parts = [], tempo = 100, actx = null, playing = null;
+function parseScore(xml){
+  const doc = new DOMParser().parseFromString(xml, 'application/xml'), res = [];
+  let t0 = null;
+  const names = {}; doc.querySelectorAll('score-part').forEach(sp => { const n = sp.querySelector('part-name'); names[sp.id] = (n && n.textContent.trim()) || ''; });
+  doc.querySelectorAll('part').forEach((part, pi) => {
+    let div = 1, t = 0, last = 0, graces = [], lastShift = 0; const notes = [], open = {};
+    const midiP = p => (+p.querySelector('octave').textContent + 1) * 12 + STEP[p.querySelector('step').textContent.trim()] + +((p.querySelector('alter') || {}).textContent || 0);
+    for(const m of part.querySelectorAll(':scope > measure')){
+      for(const el of m.children){
+        const tag = el.tagName;
+        if(tag === 'attributes'){ const d = el.querySelector('divisions'); if(d) div = +d.textContent; }
+        else if(tag === 'sound' || tag === 'direction'){ const s = tag === 'sound' ? el : el.querySelector('sound'); if(s && s.getAttribute('tempo') && t0 == null) t0 = +s.getAttribute('tempo'); }
+        else if(tag === 'backup'){ t -= +el.querySelector('duration').textContent / div; }
+        else if(tag === 'forward'){ t += +el.querySelector('duration').textContent / div; }
+        else if(tag === 'note'){
+          if(el.querySelector('grace')){ const p = el.querySelector('pitch'); if(p && !el.querySelector('chord')) graces.push({ p, slash:el.querySelector('grace').getAttribute('slash') === 'yes', ties:[] }); else if(p && graces.length) graces[graces.length - 1].chord = (graces[graces.length - 1].chord || []).concat(p); continue; }
+          const dur = +((el.querySelector('duration') || {}).textContent || 0) / div, chord = !!el.querySelector('chord'), start = chord ? last : t;
+          // apoyaturas: la sin barra toma la mitad de la nota (2/3 si es con puntillo); la con barra es un golpecito corto
+          let shift = 0;
+          if(!chord && graces.length){ const dotted = !!el.querySelector('dot'), app = graces.every(g => !g.slash);
+            const tot = app ? dur * (dotted ? 2 / 3 : 1 / 2) : Math.min(dur / 2, .125 * graces.length), each = tot / graces.length;
+            graces.forEach((g, i) => [g.p].concat(g.chord || []).forEach(gp => notes.push({ s:t + i * each, d:each, m:midiP(gp) }))); shift = tot; graces = []; }
+          else if(chord && lastShift) shift = lastShift;
+          if(!chord) lastShift = shift;
+          if(!chord){ last = t; t += dur; }
+          const p = el.querySelector('pitch'); if(!p) continue;
+          const midi = (+p.querySelector('octave').textContent + 1) * 12 + STEP[p.querySelector('step').textContent.trim()] + +((p.querySelector('alter') || {}).textContent || 0);
+          const ties = [...el.querySelectorAll('tie')].map(x => x.getAttribute('type'));
+          if(ties.includes('stop') && open[midi]){ open[midi].d += dur; if(!ties.includes('start')) delete open[midi]; continue; }
+          const n = { s:start + shift, d:Math.max(.05, dur - shift), m:midi }; notes.push(n); if(ties.includes('start')) open[midi] = n;
+        }
+      }
+    }
+    // la misma nota en dos voces suena una sola vez (la más larga)
+    const one = new Map(); for(const x of notes){ const k = x.s.toFixed(4) + '|' + x.m, y = one.get(k); if(!y || x.d > y.d) one.set(k, x); }
+    res.push({ name:names[part.id] || ('Instrumento ' + (pi + 1)), notes:[...one.values()], on:true });
+  });
+  return { parts:res, tempo:t0 || 100 };
+}
+function voice(ctx, out, f, at, len, k){
+  const [type, vol] = TIMBRE[k % TIMBRE.length], o = ctx.createOscillator(), o2 = ctx.createOscillator(), gn = ctx.createGain(), lp = ctx.createBiquadFilter();
+  o.type = type; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2; lp.type = 'lowpass'; lp.frequency.value = Math.min(6000, f * 6);
+  const v = .16 * vol, end = at + Math.max(.08, len);
+  gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(v, at + .012); gn.gain.exponentialRampToValueAtTime(v * .45, at + Math.min(.35, len)); gn.gain.setValueAtTime(v * .45, end - .03); gn.gain.exponentialRampToValueAtTime(.0005, end + .12);
+  const g2 = ctx.createGain(); g2.gain.value = .25;
+  o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(gn); gn.connect(out);
+  o.start(at); o2.start(at); o.stop(end + .15); o2.stop(end + .15);
+  return [o, o2];
+}
+function stop(){
+  if(!playing) return; clearInterval(playing.timer); playing.oscs.forEach(o => { try{ o.stop(); }catch(e){} }); playing.out.disconnect(); cancelAnimationFrame(playing.raf);
+  playing = null; $('play').textContent = '▶ Escuchar'; $('sPlay').classList.remove('on'); $('bigb').classList.remove('on'); if(osmd && osmd.cursor) osmd.cursor.hide();
+}
+// en iPhone el sonido de la página no sale con el teléfono en silencio si no se pide modo "reproducción"
+let unlocked = false;
+function unlockAudio(){
+  try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}
+  if(unlocked) return; unlocked = true;
+  try{ const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); a.setAttribute('playsinline', ''); a.play().catch(() => {}); }catch(e){}
+  try{ const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0); }catch(e){}
+}
+// la pantallita sigue al cursor por dentro, sin mover la página
+function followCur(){
+  const c = osmd && osmd.cursor, el = c && c.cursorElement, gl = document.querySelector('.glass'); if(!el || !gl) return;
+  const r = el.getBoundingClientRect(), g = gl.getBoundingClientRect(); if(!r.height) return;
+  if(r.top < g.top + 10 || r.bottom > g.bottom - 10) gl.scrollTo({ top:gl.scrollTop + (r.top - g.top) - gl.clientHeight * .25, behavior:'smooth' });
+}
+function play(){
+  if(playing){ stop(); return; }
+  if(!parts.length){ st('Primero sube una partitura.'); return; }
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)(); unlockAudio(); actx.resume();
+  const spq = 60 / tempo, t0 = actx.currentTime + .2, out = actx.createGain();
+  const on = parts.filter(p => p.on), n = Math.max(1, on.length); out.gain.value = 1 / Math.sqrt(n); out.connect(actx.destination);
+  // las notas se programan de a poco (2 segundos adelante), así las piezas largas no traban el teléfono
+  const evs = []; let endQ = 0;
+  parts.forEach((p, k) => { if(!p.on) return; for(const x of p.notes){ evs.push([x, k]); endQ = Math.max(endQ, x.s + x.d); } });
+  evs.sort((a, b) => a[0].s - b[0].s);
+  let idx = 0;
+  playing = { out, oscs:[], raf:0, timer:0 }; $('play').textContent = '■ Parar'; $('sPlay').classList.add('on'); $('bigb').classList.add('on'); st('Sonando ' + on.map(p => p.name).join(' + ') + '…');
+  const pump = () => { if(!playing) return; const until = (actx.currentTime - t0 + 2) / spq;
+    while(idx < evs.length && evs[idx][0].s <= until){ const [x, k] = evs[idx++]; playing.oscs.push(...voice(actx, out, 440 * Math.pow(2, (x.m - 69) / 12), t0 + x.s * spq, x.d * spq, k)); }
+    if(playing.oscs.length > 400) playing.oscs = playing.oscs.slice(-200); };
+  pump(); playing.timer = setInterval(pump, 250);
+  const c = osmd && osmd.cursor; if(c){ c.reset(); c.show(); }
+  const tick = () => {
+    if(!playing) return; const q = (actx.currentTime - t0) / spq;
+    if(c && !c.Iterator.EndReached){ let guard = 0; while(!c.Iterator.EndReached && c.Iterator.currentTimeStamp.RealValue * 4 <= q - .02 && guard++ < 64){ c.next(); }
+      if(guard) followCur(); }
+    if(q > endQ + .5){ stop(); st('Fin.'); return; }
+    playing.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+$('sPlay').onclick = () => { if(!playing) play(); };
+// tamaño: − y + agrandan o achican todo y los compases se reparten de nuevo en la hoja
+function setZoom(z){ if(!src) return; zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, +z.toFixed(2))); auto = false; tight = 0;
+  if(!fill){ fill = true; EDITS = {}; sel = null; } st('Tamaño ' + Math.round(zoom / PAGE_ZOOM * 100) + '%…'); render(true); }
+$('paper').value = paper;
+$('paper').onchange = () => { paper = $('paper').value; try{ localStorage.setItem('nn-paper', paper); }catch(e){} $('paper').blur(); if(src){ auto = true; tight = 0; zoom = PAGE_ZOOM; EDITS = {}; sel = null; render(true); } };
+$('zIn').onclick = () => setZoom(zoom + .1); $('zOut').onclick = () => setZoom(zoom - .1);
+$('fillB').onclick = () => { if(!src) return; fill = !fill; auto = true; tight = 0; perSys = 4; zoom = PAGE_ZOOM; EDITS = {}; sel = null; FORCE = new Set(); render(true); };
+$('sStop').onclick = () => stop();
+function partsUI(){
+  $('parts').innerHTML = parts.map((p, i) => `<label class="chip"><input type="checkbox" data-p="${i}" ${p.on ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('');
+  $('parts').querySelectorAll('input').forEach(b => b.onchange = () => { parts[+b.dataset.p].on = b.checked; if(playing){ stop(); play(); } });
+}
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]);
+/* ---------- PDF: una página A4 por hoja, con los nombres ---------- */
+async function pdf(){
+  if(!out){ st('Primero sube una partitura.'); return; }
+  st('Armando el PDF…');
+  try{ const r = await pdfBlob(view); if(await saveFile(outName() + '.pdf', r.blob)) st('PDF listo: ' + r.pages + (r.pages === 1 ? ' página.' : ' páginas.')); }
+  catch(e){ st('No pude armar el PDF: ' + (e.message || e)); }
+}
+// la impresora no imprime cerca del borde: si algo quedó a menos de 12 mm (por ejemplo los nombres bajo la última línea), la hoja se achica un poco para que todo entre
+function safeBox(svg, w, h, k){ const m = 12 / k; let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for(const el of svg.children){ if(el.tagName === 'rect' && +el.getAttribute('width') >= w - 1) continue; // el fondo blanco de la hoja
+    try{ const b = el.getBBox(); if(!b.width && !b.height) continue; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); }catch(e){} }
+  if(x1 <= x0 || (x0 >= m && y0 >= m && x1 <= w - m && y1 <= h - m)) return { x:0, y:0, f:1 };
+  const f = Math.min(1, (w - 2 * m) / (x1 - x0), (h - 2 * m) / (y1 - y0)), ox = Math.min(Math.max(m - f * x0, (w - f * w) / 2), w - m - f * x1);
+  const oy = Math.min(Math.max(0, m - f * y0), h - m - f * y1);
+  return { x:ox * k, y:oy * k, f }; }
+async function pdfBlob(v, fit){
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PAGE_W + 'px;background:#fff'; document.body.appendChild(box);
+  try{
+    const o = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, { backend:'svg', drawTitle:true, drawComposer:true, drawPartNames:true, autoResize:false, pageFormat:PAPER[paper].fmt, autoGenerateMultipleRestMeasuresFromRestMeasures:tidy, newSystemFromXML:true, pageBackgroundColor:'#FFFFFF',
+      coloringMode: colors ? opensheetmusicdisplay.ColoringModes.CustomColorSet : opensheetmusicdisplay.ColoringModes.XML, coloringSetCustom:COL, coloringEnabled:colors, colorStemsLikeNoteheads:colors });
+    await o.load(v); compact(o); o.render(); if(fit) fitZoom(o); shiftGrace(box);
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ unit:'mm', format:PAPER[paper].pdf, compress:true }), svgs = [...box.querySelectorAll('svg')], P = PAPER[paper];
+    for(const [st, f, b64] of await edwinData()){ doc.addFileToVFS(f + '.ttf', b64); doc.addFont(f + '.ttf', 'Edwin', st); }
+    for(let i = 0; i < svgs.length; i++){
+      // medidas en las unidades internas del dibujo (viewBox), que son las que devuelve getBBox
+      const s = svgs[i], vb = s.viewBox && s.viewBox.baseVal, w = (vb && vb.width) || s.width.baseVal.value, h = (vb && vb.height) || s.height.baseVal.value;
+      if(i) doc.addPage();
+      // PDF vectorial: notas, líneas y nombres como trazos y texto reales (salen negros aunque la impresora ahorre tinta)
+      const k = P.w / w, at = safeBox(s, w, h, k);
+      await doc.svg(s, { x:at.x, y:at.y, width:w * k * at.f, height:h * k * at.f });
+    }
+    return { blob:doc.output('blob'), pages:svgs.length };
+  }finally{ box.remove(); }
+}
+
+/* ---------- particellas: un instrumento a la vez ---------- */
+const outName = () => fname + (solo >= 0 && parts[solo] ? '-' + parts[solo].name.replace(/[\/:*?"<>|]+/g, '').trim() : '') + '-con-nombres';
+function soloUI(){
+  const many = parts.length > 1; $('soloBox').classList.toggle('on', many); $('dlz').hidden = !many;
+  $('solo').innerHTML = '<option value="-1">Todas</option>' + parts.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('');
+  $('solo').value = String(solo);
+}
+$('solo').onchange = () => { solo = +$('solo').value; sel = null; zoom = PAGE_ZOOM; auto = true; tight = 0; perSys = 4;
+  parts.forEach((p, i) => p.on = solo < 0 || i === solo); partsUI(); render(true); };
+$('dlz').onclick = async () => { if(!src || parts.length < 2) return;
+  const keep = solo, keepZoom = zoom, keepAuto = auto, keepTight = tight, z = new JSZip();
+  try{ for(let i = 0; i < parts.length; i++){ solo = i; zoom = PAGE_ZOOM; auto = true; tight = 0; st('Armando particella ' + (i + 1) + ' de ' + parts.length + '…');
+      const r = await pdfBlob(addNames(src).view, true); z.file(outName() + '.pdf', r.blob); }
+    solo = keep; zoom = keepZoom; auto = keepAuto; tight = keepTight;
+    const b = await z.generateAsync({ type:'blob' });
+    if(await saveFile(fname + '-particellas.zip', b)) st(parts.length + ' particellas listas.'); }
+  catch(e){ st('No pude armar las particellas: ' + (e.message || e)); }
+  finally{ solo = keep; zoom = keepZoom; auto = keepAuto; tight = keepTight; } };
+
+/* ---------- mover compases de línea: tocar un compás (Shift para varios) y luego ↑ ↓ ---------- */
+// caja de cada compás (todos los pentagramas) en las coordenadas de su hoja
+function mBox(i){ const gs = osmd && osmd.GraphicSheet, row = gs && gs.MeasureList[i]; if(!row) return null;
+  const ms = row.filter(Boolean); if(!ms.length) return null;
+  const sys = ms[0].ParentMusicSystem, pg = gs.MusicPages.indexOf(sys.Parent), u = 10; // el dibujo usa 10 unidades por espacio (viewBox), sin importar el zoom
+  const a = ms[0].PositionAndShape, b = ms[ms.length - 1].PositionAndShape;
+  return { pg, x:a.AbsolutePosition.x * u, w:a.Size.width * u, y:(a.AbsolutePosition.y - 1.5) * u, h:(b.AbsolutePosition.y - a.AbsolutePosition.y + 5.5) * u }; }
+function systems(){ const res = []; try{ for(const pg of osmd.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm) res.push(gm.parentSourceMeasure.measureListIndex); } }catch(e){} return res; }
+function showSel(){
+  $('sheet').querySelectorAll('.nn-sel').forEach(r => r.remove());
+  const n = osmd && osmd.GraphicSheet ? osmd.GraphicSheet.MeasureList.length : 0;
+  if(sel && (sel.a >= n)) sel = null;
+  $('moveBar').classList.toggle('on', !!sel); if(!sel) return;
+  $('moveTxt').textContent = sel.a === sel.b ? 'Compás ' + (sel.a + 1) : 'Compases ' + (sel.a + 1) + '–' + (sel.b + 1);
+  const svgs = [...$('sheet').querySelectorAll('svg')];
+  for(let i = sel.a; i <= sel.b; i++){ const bx = mBox(i), svg = bx && svgs[bx.pg]; if(!svg) continue;
+    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.setAttribute('class', 'nn-sel');
+    Object.entries({ x:bx.x, y:bx.y, width:bx.w, height:bx.h, rx:4, fill:'rgba(58,122,224,.16)', stroke:'#3a7ae0', 'stroke-width':1.5, 'pointer-events':'none' }).forEach(([k, v]) => r.setAttribute(k, v));
+    svg.appendChild(r); }
+}
+$('sheet').addEventListener('click', e => {
+  const svg = e.target.closest('svg'); if(!svg || !osmd) return;
+  const pg = [...$('sheet').querySelectorAll('svg')].indexOf(svg), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse()), n = osmd.GraphicSheet.MeasureList.length;
+  let hit = -1; for(let i = 0; i < n; i++){ const b = mBox(i); if(b && b.pg === pg && q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h){ hit = i; break; } }
+  // un bloque de silencios se marca entero (sus compases escondidos no tienen dibujo propio)
+  const blockEnd = i => { let j = i; while(j + 1 < n && !osmd.GraphicSheet.MeasureList[j + 1].some(Boolean)) j++; return j; };
+  if(hit < 0){ sel = null; }
+  else if(e.shiftKey && sel){ sel = { a:Math.min(sel.a, hit), b:Math.max(sel.b, blockEnd(hit)) }; }
+  else sel = (sel && sel.a === hit && sel.b === blockEnd(hit)) ? null : { a:hit, b:blockEnd(hit) };
+  showSel(); });
+// el bloque que se mueve se junta con la línea de arriba o de abajo; las demás líneas quedan como estaban
+async function moveSel(dir){
+  if(!sel || !osmd || moving) return; const firsts = systems(), n = osmd.GraphicSheet.MeasureList.length, br = new Set(firsts.filter(x => x > 0));
+  const start = i => firsts.filter(x => x <= i).pop() || 0, next = i => firsts.find(x => x > i);
+  if(dir < 0){ const s0 = start(sel.a); if(s0 === 0){ st('Ya está en la primera línea.'); return; }
+    br.delete(s0); const e = next(sel.b); if(sel.b + 1 < n && (e == null || sel.b + 1 < e)) br.add(sel.b + 1); }
+  else { const e = next(sel.b); if(e == null && start(sel.a) === sel.a){ st('Ya está en la última línea.'); return; }
+    if(start(sel.a) !== sel.a) br.add(sel.a); if(e != null) br.delete(e); }
+  EDITS[solo] = br; tight = 0; stop();
+  // aviso inmediato mientras se redibuja (una pieza larga puede tardar un segundo o dos)
+  moving = true; $('moveBar').classList.add('busy'); $('moveTxt').textContent = 'Moviendo…'; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  // rápido: no se vuelve a leer el archivo, solo se cambian los saltos en el dibujo ya cargado y se redibuja
+  try{ const r = addNames(src); out = r.xml; view = r.view;
+    osmd.Sheet.SourceMeasures.forEach((m, i) => { m.printNewSystemXml = i > 0 && br.has(i); m.printNewPageXml = false; });
+    for(let k = 0; k < 10; k++){ compact(osmd); osmd.render(); if(!rebalance(osmd)) break; }
+    zoomUI(); shiftGrace($('sheet')); fitPage(); }
+  catch(e){ await render(true); }
+  moving = false; $('moveBar').classList.remove('busy'); showSel(); }
+$('mvUp').onclick = () => moveSel(-1); $('mvDn').onclick = () => moveSel(1); $('mvX').onclick = () => { sel = null; showSel(); };
+addEventListener('keydown', e => { if(!sel || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
+  if(e.key === 'ArrowUp'){ e.preventDefault(); moveSel(-1); } else if(e.key === 'ArrowDown'){ e.preventDefault(); moveSel(1); } else if(e.key === 'Escape'){ sel = null; showSel(); } });
+
+window.__demo = () => load(EXAMPLE, 'oda-a-la-alegria');
+zoomUI();
+</script><script>if(!window.claude){var b=document.getElementById('libDrive');if(b)b.hidden=true;}</script>
+</body></html>
