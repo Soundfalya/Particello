@@ -395,7 +395,7 @@ function rebalance(o){
   let firsts = [];
   try{ for(const pg of o.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm) firsts.push(gm.parentSourceMeasure.measureListIndex); } }catch(e){ return false; }
   if(!tidy){ // modo original: se respetan los saltos del archivo; si el programa tuvo que cortar más líneas, se achica la hoja
-    const own = new Set([0]); try{ const d = new DOMParser().parseFromString(view, 'application/xml'), pt = d.querySelector('part');
+    fresh(); const own = new Set([0]); try{ const d = new DOMParser().parseFromString(view, 'application/xml'), pt = d.querySelector('part');
       if(pt) [...pt.querySelectorAll(':scope > measure')].forEach((m, i) => { const pr = m.querySelector(':scope > print'); if(pr && /yes/.test((pr.getAttribute('new-system') || '') + (pr.getAttribute('new-page') || ''))) own.add(i); }); }catch(e){}
     if(firsts.some(f => !own.has(f)) && zoom > MIN_ZOOM){ zoom = Math.max(MIN_ZOOM, zoom - .1); return true; } return false; }
   const cuts = new Set([0, ...BRK]), sorted = [0, ...BRK].sort((x, y) => x - y); let more = false, small = false;
@@ -432,7 +432,7 @@ function zoomUI(){ $('zLbl').textContent = Math.round(zoom / PAGE_ZOOM * 100) + 
   $('fillB').title = fill ? 'La partitura llena la hoja. Toca para volver a la diagramación original del archivo' : 'Diagramación original del archivo. Toca para que la partitura llene la hoja'; }
 async function render(keepParts, pass){
   if(!src) return; stop(); await fontsReady;
-  const r = addNames(src); out = r.xml; view = r.view;
+  const r = addNames(src); out = r.xml; view = r.view; stale = false;
   $('empty').hidden = true; $('sheet').innerHTML = ''; $('sheet').style.transform = '';
   osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay('sheet', { backend:'svg', drawTitle:true, drawComposer:true, drawPartNames:true, autoResize:false, pageFormat:PAPER[paper].fmt, pageBackgroundColor:'#FFFFFF', autoGenerateMultipleRestMeasuresFromRestMeasures:tidy, newSystemFromXML:true, followCursor:false, cursorsOptions:[{ type:0, color:'#e0403a', alpha:.45, follow:false }],
     coloringMode: colors ? opensheetmusicdisplay.ColoringModes.CustomColorSet : opensheetmusicdisplay.ColoringModes.XML, coloringSetCustom:COL, coloringEnabled:colors, colorStemsLikeNoteheads:colors });
@@ -453,6 +453,9 @@ async function render(keepParts, pass){
   if(!keepParts){ const sc = parseScore(src); parts = sc.parts; tempo = sc.tempo; $('tempo').value = tempo; partsUI(); soloUI(); }
   st(r.n + ' notas con nombre' + (r.fixed ? ' · ' + r.fixed + ' corregidas' : '') + note + '.');
 }
+// el XML de descarga y del PDF quedan viejos al mover compases; se rehacen solo cuando se usan
+let stale = false;
+function fresh(){ if(stale){ const r = addNames(src); out = r.xml; view = r.view; stale = false; } }
 async function load(text, name){ src = text; FORCE = new Set(); zoom = PAGE_ZOOM; fill = true; auto = true; tight = 0; perSys = 4; solo = -1; EDITS = {}; sel = null; noRests = false; fname = (name || 'partitura').replace(/\.(musicxml|xml|mxl)$/i, '');
   // los instrumentos se leen antes de dibujar, así el selector de particellas aparece aunque el dibujo falle
   try{ const sc = parseScore(src); parts = sc.parts; tempo = Math.round(sc.tempo); $('tempo').value = tempo; }catch(e){ parts = []; } partsUI(); soloUI();
@@ -535,7 +538,7 @@ async function saveFile(name, blob){
   if(d){ try{ await d.save({ filename:name, data:blob }); return true; }catch(e){ if(e && e.code === 'declined') return false; if(e && e.code === 'rate_limited'){ st('Espera un momento y vuelve a intentar.'); return false; } } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true;
 }
-$('dl').onclick = async () => { if(!out){ st('Primero sube una partitura.'); return; }
+$('dl').onclick = async () => { fresh(); if(!out){ st('Primero sube una partitura.'); return; }
   const z = new JSZip(), inner = outName() + '.musicxml';
   z.file('mimetype', 'application/vnd.recordare.musicxml', { compression:'STORE' });
   z.file('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<container><rootfiles><rootfile full-path="' + inner + '" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>');
@@ -659,7 +662,7 @@ function partsUI(){
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]);
 /* ---------- PDF: una página A4 por hoja, con los nombres ---------- */
 async function pdf(){
-  if(!out){ st('Primero sube una partitura.'); return; }
+  fresh(); if(!out){ st('Primero sube una partitura.'); return; }
   st('Armando el PDF…');
   try{ const r = await pdfBlob(view); if(await saveFile(outName() + '.pdf', r.blob)) st('PDF listo: ' + r.pages + (r.pages === 1 ? ' página.' : ' páginas.')); }
   catch(e){ st('No pude armar el PDF: ' + (e.message || e)); }
@@ -754,7 +757,8 @@ async function moveSel(dir){
   // aviso inmediato mientras se redibuja (una pieza larga puede tardar un segundo o dos)
   moving = true; $('moveBar').classList.add('busy'); $('moveTxt').textContent = 'Moviendo…'; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   // rápido: no se vuelve a leer el archivo, solo se cambian los saltos en el dibujo ya cargado y se redibuja
-  try{ const r = addNames(src); out = r.xml; view = r.view;
+  // el XML con los saltos nuevos (para descargar y para el PDF) se arma recién cuando se pide
+  try{ BRK = []; stale = true;
     osmd.Sheet.SourceMeasures.forEach((m, i) => { m.printNewSystemXml = i > 0 && br.has(i); m.printNewPageXml = false; });
     for(let k = 0; k < 10; k++){ compact(osmd); osmd.render(); if(!rebalance(osmd)) break; }
     zoomUI(); shiftGrace($('sheet')); fitPage(); }

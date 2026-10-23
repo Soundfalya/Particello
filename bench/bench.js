@@ -40,6 +40,8 @@ const MOVES = [[1, 1], [1, -1], [5, 1], [5, -1], [9, 1]]; // [compás, direcció
         svgNodes: document.querySelectorAll('#sheet svg *').length, load: { ms: performance.now() - t, ...T }, hash: await hash(), moves: [] };
       for (const [i, dir] of MOVES) { if (i >= gs.MeasureList.length) continue; sel = { a: i, b: i }; reset(); t = performance.now();
         await moveSel(dir); out.moves.push({ measure: i + 1, dir, ms: performance.now() - t, ...T, systems: systems().length, pages: osmd.GraphicSheet.MusicPages.length, hash: await hash() }); }
+      // el XML que se descarga y el del PDF deben llevar los saltos movidos
+      if (typeof fresh === 'function') fresh(); out.exportOk = view === addNames(src).view;
       return out; }, [b64, name, MOVES]).catch(e => ({ error: String(e).slice(0, 120) }))]);
     const r = JSON.parse(JSON.stringify(res, (k, v) => typeof v === 'number' ? Math.round(v) : v)); r.file = name; results.push(r);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.locator('#sheet').screenshot({ path: path.join(SHOTS, name.replace(/\.txt$/, '.png')) }).catch(() => {}); }
