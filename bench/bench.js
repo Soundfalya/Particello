@@ -40,9 +40,9 @@ const MOVES = [[1, 1], [1, -1], [5, 1], [5, -1], [9, 1]]; // [compás, direcció
       try { await load(text, name); } catch (e) { return { error: String(e) }; }
       if (!osmd || !osmd.GraphicSheet) return { error: 'no dibujó' };
       const gs = osmd.GraphicSheet, out = { measures: gs.MeasureList.length, pages: gs.MusicPages.length, systems: systems().length,
-        svgNodes: document.querySelectorAll('#sheet svg *').length, load: { ms: performance.now() - t, ...T }, ...(await hash()), moves: [] };
+        svgNodes: document.querySelectorAll('#sheet svg *').length, zoom, tight, perSys, breaks: systems().join(' '), load: { ms: performance.now() - t, ...T }, ...(await hash()), moves: [] };
       for (const [i, dir] of MOVES) { if (i >= gs.MeasureList.length) continue; sel = { a: i, b: i }; reset(); t = performance.now();
-        await moveSel(dir); out.moves.push({ measure: i + 1, dir, ms: performance.now() - t, ...T, systems: systems().length, pages: osmd.GraphicSheet.MusicPages.length, ...(await hash()) }); }
+        await moveSel(dir); out.moves.push({ measure: i + 1, dir, ms: performance.now() - t, ...T, systems: systems().length, pages: osmd.GraphicSheet.MusicPages.length, zoom, tight, breaks: systems().join(' '), ...(await hash()) }); }
       // el XML que se descarga y el del PDF deben llevar los saltos movidos
       if (typeof fresh === 'function') fresh(); out.exportOk = view === addNames(src).view;
       return out; }, [b64, name, MOVES]).catch(e => ({ error: String(e).slice(0, 120) }))]);
