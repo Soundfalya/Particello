@@ -150,6 +150,8 @@ function cloud(x, y, s){
   g.fillStyle = '#e4f0fc'; g.fillRect(Math.round(x - 4*s), Math.round(y + 8*s), Math.round(35*s), Math.round(2*s));
 }
 function frame(t){
+  // mientras se dibuja la partitura el fondo se queda quieto (cada cuadro cuesta de 4 a 8 ms)
+  if(busy || moving){ requestAnimationFrame(frame); return; }
   const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const sky = dark ? ['#1a2a5a','#2a4a8a','#5a7ab8'] : ['#2f7ae0','#5aa8f0','#a8d8ff'], hz = Math.round(H * .66);
   for(let y = 0; y < hz; y++){ const f = y / hz; g.fillStyle = f < .45 ? sky[0] : f < .78 ? sky[1] : sky[2]; if(y % 2 === 0 && (f > .43 && f < .47 || f > .76 && f < .8)) g.fillStyle = sky[f < .6 ? 0 : 1]; g.fillRect(0, y, W, 1); }
@@ -195,7 +197,7 @@ requestAnimationFrame(frame);
 /* ---------- nombres de las notas ---------- */
 const SOL = { C:'Do', D:'Re', E:'Mi', F:'Fa', G:'Sol', A:'La', B:'Si' };
 const COL = ['#1f5fd0','#2e9e3e','#e8b800','#f08a1c','#d82020','#7b3fb0','#4fc3f0','#000000'];
-let FORCE = new Set(), BRK = [], solo = -1, EDITS = {}, sel = null, moving = false, noRests = false;
+let FORCE = new Set(), BRK = [], solo = -1, EDITS = {}, sel = null, moving = false, busy = 0, noRests = false;
 let src = null, out = null, view = null, mode = 'sol', colors = false, tidy = false, fill = true, auto = true, tight = 0, perSys = 4, paper = 'Letter', osmd = null, fname = 'partitura';
 const $ = id => document.getElementById(id), st = m => $('st').textContent = '> ' + m;
 // marca invisible para los nombres de adornos: solo en la vista, para correrlos sobre la notita
@@ -461,7 +463,8 @@ function fitZoom(o){ if(!fill || !auto || EDITS[solo]) return;
   draw(); }
 function zoomUI(){ $('zLbl').textContent = Math.round(zoom / PAGE_ZOOM * 100) + '%'; $('fillB').textContent = fill ? '▣ Llenar hoja' : '▤ Original';
   $('fillB').title = fill ? 'La partitura llena la hoja. Toca para volver a la diagramación original del archivo' : 'Diagramación original del archivo. Toca para que la partitura llene la hoja'; }
-async function render(keepParts, pass){
+async function render(keepParts, pass){ busy++; try{ return await renderSheet(keepParts, pass); }finally{ busy--; } }
+async function renderSheet(keepParts, pass){
   if(!src) return; stop(); await fontsReady;
   const r = addNames(src); out = r.xml; view = r.view; stale = false;
   $('empty').hidden = true; $('sheet').innerHTML = ''; $('sheet').style.transform = '';
