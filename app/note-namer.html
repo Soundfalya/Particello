@@ -378,6 +378,16 @@ function compact(o){ const r = o.EngravingRules; if(!r) return;
   // letras en Edwin (como MuseScore); los nombres de nota un poco más chicos porque Edwin es más ancha
   Object.assign(r, { DefaultFontFamily:'Edwin', LyricsHeight:1.8 });
   o.zoom = zoom; }
+// arreglo de OSMD 1.8.9: reutiliza las notas de VexFlow de un render a otro, y VexFlow suma el alargue de plica de cada
+// barra de corcheas al que ya tenía, así que cada render alargaba un poco más las plicas. Antes de calcular cada barra,
+// las plicas vuelven a su largo de recién creadas (el mismo del primer render)
+(function(){ const M = opensheetmusicdisplay.VexFlowMeasure.prototype, fb = M.finalizeBeams; let done = false;
+  M.finalizeBeams = function(){ const r = fb.apply(this, arguments); if(done) return r;
+    const b = Object.values(this.vfbeams || {}).flat()[0]; if(!b) return r; done = true;
+    const B = Object.getPrototypeOf(b), pf = B.postFormat;
+    B.postFormat = function(){ if(!this.postFormatted) for(const n of this.notes){ const st = n.getStem && n.getStem(); if(st && n.getStemExtension) st.setExtension(n.getStemExtension()); }
+      return pf.apply(this, arguments); };
+    return r; }; })();
 // se espera a que Edwin esté cargada antes de dibujar, para que las medidas de los textos salgan bien
 const EDWIN = [['normal', 'Edwin-Roman', '400 12px Edwin'], ['bold', 'Edwin-Bold', '700 12px Edwin'], ['italic', 'Edwin-Italic', 'italic 400 12px Edwin'], ['bolditalic', 'Edwin-BdIta', 'italic 700 12px Edwin']];
 const fontsReady = Promise.race([Promise.all(EDWIN.map(f => document.fonts.load(f[2]))).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
@@ -386,14 +396,24 @@ let edwinPdf = null;
 const edwinData = () => edwinPdf || (edwinPdf = Promise.all(EDWIN.map(async ([st, f]) => { const r = await fetch('fonts/edwin/' + f + '.ttf'); if(!r.ok) throw new Error(f); const b = new Uint8Array(await r.arrayBuffer());
   let s = ''; for(let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return [st, f, btoa(s)]; })).catch(() => (edwinPdf = null, [])));
 // líneas que deberían salir: las de la regla de 4 compases, o las que se armaron moviendo compases
-function overflow(o){ const ed = EDITS[solo], want = new Set([0, ...(ed ? ed : BRK)]);
-  try{ for(const pg of o.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm && !want.has(gm.parentSourceMeasure.measureListIndex)) return true; } }catch(e){} return false; }
-function rebalance(o){
+function overflow(o, firsts = sheetFirsts(o)){ const ed = EDITS[solo], want = new Set([0, ...(ed ? ed : BRK)]); return firsts.some(f => !want.has(f)); }
+// primer compás de cada sistema
+function firstsOf(list){ const res = []; for(const sy of list){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm) res.push(gm.parentSourceMeasure.measureListIndex); } return res; }
+function sheetFirsts(o){ try{ return firstsOf(o.GraphicSheet.MusicPages.flatMap(pg => pg.MusicSystems)); }catch(e){ return []; } }
+// prueba barata: OSMD arma solo los sistemas (anchos de compás y saltos de línea), sin dibujar ni calcular lo demás.
+// Cuesta un 5 % de un render (casi todo el render se va en las líneas de contorno), y alcanza para decidir tight y zoom
+const DRY = {};
+function dryFirsts(o){ const c = o.graphic.calculator;
+  o.sheet.pageWidth = o.container.offsetWidth / o.zoom / 10; if(o.rules.PageFormat && !o.rules.PageFormat.IsUndefined) o.rules.PageHeight = o.sheet.pageWidth / o.rules.PageFormat.aspectRatio;
+  c.formatMeasures = () => { throw DRY; }; // se corta justo después de armar los sistemas
+  try{ c.calculate(); }catch(e){ if(e !== DRY) throw e; }finally{ delete c.formatMeasures; }
+  return firstsOf(c.musicSystems || []); }
+// firsts: función que da el primer compás de cada sistema (se llama solo si hace falta)
+function rebalance(o, firsts = () => sheetFirsts(o)){
   // llenar hoja: si una línea no cupo, primero se juntan sus notas; solo como último recurso se achica todo
-  if(fill && !tidy){ if(auto && !EDITS[solo]) return false; if(!overflow(o)) return false;
+  if(fill && !tidy){ if(auto && !EDITS[solo]) return false; if(!overflow(o, firsts())) return false;
     if(tight < 2){ tight++; return true; } if(zoom > READ_MIN + 1e-9){ zoom = Math.max(READ_MIN, +(zoom - .05).toFixed(2)); return true; } return false; }
-  let firsts = [];
-  try{ for(const pg of o.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm) firsts.push(gm.parentSourceMeasure.measureListIndex); } }catch(e){ return false; }
+  firsts = firsts();
   if(!tidy){ // modo original: se respetan los saltos del archivo; si el programa tuvo que cortar más líneas, se achica la hoja
     fresh(); const own = new Set([0]); try{ const d = new DOMParser().parseFromString(view, 'application/xml'), pt = d.querySelector('part');
       if(pt) [...pt.querySelectorAll(':scope > measure')].forEach((m, i) => { const pr = m.querySelector(':scope > print'); if(pr && /yes/.test((pr.getAttribute('new-system') || '') + (pr.getAttribute('new-page') || ''))) own.add(i); }); }catch(e){}
@@ -413,9 +433,10 @@ const READ_MIN = .6;
 // cuánto de la primera hoja ocupa la música (0 a 1)
 function used(o){ try{ const pg = o.GraphicSheet.MusicPages[0], sy = pg.MusicSystems[pg.MusicSystems.length - 1], ps = sy.PositionAndShape, svg = $('sheet').querySelector('svg');
   return (ps.AbsolutePosition.y + ps.BorderBottom) * 10 * zoom / svg.height.baseVal.value; }catch(e){ return 1; } }
-function fitZoom(o){ if(!fill || !auto || EDITS[solo]) return; tight = 0;
+function fitZoom(o){ if(!fill || !auto || EDITS[solo]) return; const drawn = tight === 0 && o.zoom === +zoom.toFixed(2); tight = 0;
   const at = z => { zoom = +z.toFixed(2); compact(o); o.render(); return { p:nPages(o), ok:!overflow(o) }; };
-  let r = at(zoom);
+  // si la hoja ya está dibujada con este tamaño, no se vuelve a dibujar
+  let r = drawn ? { p:nPages(o), ok:!overflow(o) } : at(zoom);
   if(r.p === 1 && r.ok){ // cabe en una hoja: se agranda mientras siga cabiendo
     for(const step of [.1, .05]){ let best = zoom; for(let z = best + step; z <= MAX_ZOOM + 1e-9; z += step){ const q = at(z); if(q.p > 1 || !q.ok) break; best = zoom; } if(zoom !== best) at(best); }
     return; }
@@ -441,10 +462,12 @@ async function render(keepParts, pass){
   for(const [k, sel] of [['', null], [' (sin marcas de tempo)', 'sound'], [' (sin indicaciones de dinámica ni tempo)', 'direction, sound']]){
     if(sel){ const d = new DOMParser().parseFromString(view, 'application/xml'); d.querySelectorAll(sel).forEach(x => { if(!(x.tagName === 'direction' && x.id && x.id.startsWith('nn-'))) x.remove(); });
       view = new XMLSerializer().serializeToString(d); out = view.split(GRACE_MARK).join(''); $('sheet').innerHTML = ''; }
-    try{ await osmd.load(view); compact(osmd); osmd.render(); note = k; break; }catch(e){ if(sel === 'direction, sound') throw e; }
+    try{ await osmd.load(view); compact(osmd);
+      if(!tidy) for(let j = pass || 0; j < 6 && rebalance(osmd, () => dryFirsts(osmd)); j++) compact(osmd);
+      osmd.render(); note = k; break; }catch(e){ if(sel === 'direction, sound') throw e; }
   }
   // si un sistema no cupo y el programa lo cortó solo, se reparte ese grupo en partes parejas y se dibuja de nuevo
-  if((pass || 0) < 6 && rebalance(osmd)) return render(keepParts, (pass || 0) + 1);
+  if(tidy && (pass || 0) < 6 && rebalance(osmd)) return render(keepParts, (pass || 0) + 1);
   fitZoom(osmd);
   // pieza corta que deja media hoja vacía con 4 compases por línea: se prueba con 3 por línea, que permite notas más grandes
   if(fill && auto && !EDITS[solo] && perSys > 3 && nPages(osmd) === 1 && used(osmd) < .6){ perSys--; zoom = PAGE_ZOOM; return render(keepParts, (pass || 0) + 1); }
@@ -721,7 +744,7 @@ function mBox(i){ const gs = osmd && osmd.GraphicSheet, row = gs && gs.MeasureLi
   const sys = ms[0].ParentMusicSystem, pg = gs.MusicPages.indexOf(sys.Parent), u = 10; // el dibujo usa 10 unidades por espacio (viewBox), sin importar el zoom
   const a = ms[0].PositionAndShape, b = ms[ms.length - 1].PositionAndShape;
   return { pg, x:a.AbsolutePosition.x * u, w:a.Size.width * u, y:(a.AbsolutePosition.y - 1.5) * u, h:(b.AbsolutePosition.y - a.AbsolutePosition.y + 5.5) * u }; }
-function systems(){ const res = []; try{ for(const pg of osmd.GraphicSheet.MusicPages) for(const sy of pg.MusicSystems){ const gm = sy.GraphicalMeasures[0] && sy.GraphicalMeasures[0][0]; if(gm) res.push(gm.parentSourceMeasure.measureListIndex); } }catch(e){} return res; }
+function systems(){ return osmd ? sheetFirsts(osmd) : []; }
 function showSel(){
   $('sheet').querySelectorAll('.nn-sel').forEach(r => r.remove());
   const n = osmd && osmd.GraphicSheet ? osmd.GraphicSheet.MeasureList.length : 0;
@@ -760,7 +783,8 @@ async function moveSel(dir){
   // el XML con los saltos nuevos (para descargar y para el PDF) se arma recién cuando se pide
   try{ BRK = []; stale = true;
     osmd.Sheet.SourceMeasures.forEach((m, i) => { m.printNewSystemXml = i > 0 && br.has(i); m.printNewPageXml = false; });
-    for(let k = 0; k < 10; k++){ compact(osmd); osmd.render(); if(!rebalance(osmd)) break; }
+    compact(osmd); for(let k = 0; k < 9 && rebalance(osmd, () => dryFirsts(osmd)); k++) compact(osmd);
+    osmd.render();
     zoomUI(); shiftGrace($('sheet')); fitPage(); }
   catch(e){ await render(true); }
   moving = false; $('moveBar').classList.remove('busy'); showSel(); }

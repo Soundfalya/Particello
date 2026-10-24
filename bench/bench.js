@@ -30,16 +30,19 @@ const MOVES = [[1, 1], [1, -1], [5, 1], [5, -1], [9, 1]]; // [compás, direcció
       const wrap = (o, k, n, ms) => { const f = o[k]; o[k] = function () { const t = performance.now(), x = f.apply(this, arguments);
         const end = () => { if (n) T[n]++; T[ms] += performance.now() - t; }; if (x && x.then) return x.then(v => (end(), v)); end(); return x; }; };
       wrap(P, 'render', 'renders', 'renderMs'); wrap(P, 'load', 'loads', 'loadMs'); wrap(D, 'drawSheet', null, 'drawMs');
-      const hash = async () => { const s = [...document.querySelectorAll('#sheet svg')].map(x => x.outerHTML).join('');
-        const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)); return [...new Uint8Array(h)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''); };
+      const sha = async s => { const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)); return [...new Uint8Array(h)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''); };
+      // hash: el SVG tal cual. hashN: sin ids automáticos de VexFlow y con las coordenadas a 0,01 px, porque redibujar
+      // deja diferencias de 1e-14 que dependen de cuántas veces se dibujó antes (no se ven, pero cambian el hash)
+      const norm = s => s.replace(/ id="[^"]*"/g, '').replace(/-?\d+\.\d+(e-?\d+)?/g, m => { const v = (+m).toFixed(2); return v === '-0.00' ? '0.00' : v; });
+      const hash = async () => { const s = [...document.querySelectorAll('#sheet svg')].map(x => x.outerHTML).join(''); return { hash: await sha(s), hashN: await sha(norm(s)) }; };
       const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), text = await readFile(new File([u], name.replace(/\.txt$/, '.mxl')));
       reset(); let t = performance.now();
       try { await load(text, name); } catch (e) { return { error: String(e) }; }
       if (!osmd || !osmd.GraphicSheet) return { error: 'no dibujó' };
       const gs = osmd.GraphicSheet, out = { measures: gs.MeasureList.length, pages: gs.MusicPages.length, systems: systems().length,
-        svgNodes: document.querySelectorAll('#sheet svg *').length, load: { ms: performance.now() - t, ...T }, hash: await hash(), moves: [] };
+        svgNodes: document.querySelectorAll('#sheet svg *').length, load: { ms: performance.now() - t, ...T }, ...(await hash()), moves: [] };
       for (const [i, dir] of MOVES) { if (i >= gs.MeasureList.length) continue; sel = { a: i, b: i }; reset(); t = performance.now();
-        await moveSel(dir); out.moves.push({ measure: i + 1, dir, ms: performance.now() - t, ...T, systems: systems().length, pages: osmd.GraphicSheet.MusicPages.length, hash: await hash() }); }
+        await moveSel(dir); out.moves.push({ measure: i + 1, dir, ms: performance.now() - t, ...T, systems: systems().length, pages: osmd.GraphicSheet.MusicPages.length, ...(await hash()) }); }
       // el XML que se descarga y el del PDF deben llevar los saltos movidos
       if (typeof fresh === 'function') fresh(); out.exportOk = view === addNames(src).view;
       return out; }, [b64, name, MOVES]).catch(e => ({ error: String(e).slice(0, 120) }))]);
