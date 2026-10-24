@@ -408,6 +408,12 @@ function dryFirsts(o){ const c = o.graphic.calculator;
   c.formatMeasures = () => { throw DRY; }; // se corta justo después de armar los sistemas
   try{ c.calculate(); }catch(e){ if(e !== DRY) throw e; }finally{ delete c.formatMeasures; }
   return firstsOf(c.musicSystems || []); }
+// saltos de línea y de página que trae el XML de la vista; se leen una vez por cada XML distinto
+let ownMemo = { view:null, set:null };
+function ownBreaks(){ fresh(); if(ownMemo.view === view) return ownMemo.set;
+  const own = new Set([0]); try{ const d = new DOMParser().parseFromString(view, 'application/xml'), pt = d.querySelector('part');
+    if(pt) [...pt.querySelectorAll(':scope > measure')].forEach((m, i) => { const pr = m.querySelector(':scope > print'); if(pr && /yes/.test((pr.getAttribute('new-system') || '') + (pr.getAttribute('new-page') || ''))) own.add(i); }); }catch(e){}
+  ownMemo = { view, set:own }; return own; }
 // firsts: función que da el primer compás de cada sistema (se llama solo si hace falta)
 function rebalance(o, firsts = () => sheetFirsts(o)){
   // llenar hoja: si una línea no cupo, primero se juntan sus notas; solo como último recurso se achica todo
@@ -415,8 +421,7 @@ function rebalance(o, firsts = () => sheetFirsts(o)){
     if(tight < 2){ tight++; return true; } if(zoom > READ_MIN + 1e-9){ zoom = Math.max(READ_MIN, +(zoom - .05).toFixed(2)); return true; } return false; }
   firsts = firsts();
   if(!tidy){ // modo original: se respetan los saltos del archivo; si el programa tuvo que cortar más líneas, se achica la hoja
-    fresh(); const own = new Set([0]); try{ const d = new DOMParser().parseFromString(view, 'application/xml'), pt = d.querySelector('part');
-      if(pt) [...pt.querySelectorAll(':scope > measure')].forEach((m, i) => { const pr = m.querySelector(':scope > print'); if(pr && /yes/.test((pr.getAttribute('new-system') || '') + (pr.getAttribute('new-page') || ''))) own.add(i); }); }catch(e){}
+    const own = ownBreaks();
     if(firsts.some(f => !own.has(f)) && zoom > MIN_ZOOM){ zoom = Math.max(MIN_ZOOM, zoom - .1); return true; } return false; }
   const cuts = new Set([0, ...BRK]), sorted = [0, ...BRK].sort((x, y) => x - y); let more = false, small = false;
   for(const f of firsts){ if(cuts.has(f)) continue;
@@ -433,22 +438,27 @@ const READ_MIN = .6;
 // cuánto de la primera hoja ocupa la música (0 a 1)
 function used(o){ try{ const pg = o.GraphicSheet.MusicPages[0], sy = pg.MusicSystems[pg.MusicSystems.length - 1], ps = sy.PositionAndShape, svg = $('sheet').querySelector('svg');
   return (ps.AbsolutePosition.y + ps.BorderBottom) * 10 * zoom / svg.height.baseVal.value; }catch(e){ return 1; } }
-function fitZoom(o){ if(!fill || !auto || EDITS[solo]) return; const drawn = tight === 0 && o.zoom === +zoom.toFixed(2); tight = 0;
-  const at = z => { zoom = +z.toFixed(2); compact(o); o.render(); return { p:nPages(o), ok:!overflow(o) }; };
-  // si la hoja ya está dibujada con este tamaño, no se vuelve a dibujar
-  let r = drawn ? { p:nPages(o), ok:!overflow(o) } : at(zoom);
-  if(r.p === 1 && r.ok){ // cabe en una hoja: se agranda mientras siga cabiendo
-    for(const step of [.1, .05]){ let best = zoom; for(let z = best + step; z <= MAX_ZOOM + 1e-9; z += step){ const q = at(z); if(q.p > 1 || !q.ok) break; best = zoom; } if(zoom !== best) at(best); }
-    return; }
+function fitZoom(o){ if(!fill || !auto || EDITS[solo]) return;
+  // tamaño con que está dibujada la hoja ahora (null si no coincide con el estado actual)
+  let drawn = tight === 0 && o.zoom === +zoom.toFixed(2) ? zoom : null; tight = 0;
+  const draw = () => { if(drawn !== zoom){ compact(o); o.render(); drawn = zoom; } };
+  // cada prueba usa primero la prueba barata (¿cabe cada línea?); solo se dibuja entero si hace falta contar las hojas
+  const at = z => { zoom = +z.toFixed(2); compact(o); let ok; if(drawn === zoom) ok = !overflow(o); else { ok = !overflow(o, dryFirsts(o)); drawn = null; } // la prueba barata deja la hoja a medio calcular
+    return { ok, get p(){ draw(); return nPages(o); } }; };
+  let r = at(zoom);
+  if(r.ok && r.p === 1){ // cabe en una hoja: se agranda mientras siga cabiendo
+    for(const step of [.1, .05]){ let best = zoom; for(let z = best + step; z <= MAX_ZOOM + 1e-9; z += step){ const q = at(z); if(!q.ok || q.p > 1) break; best = zoom; } if(zoom !== best) at(best); }
+    return draw(); }
   if(r.p <= 3){ // se intenta que quepa en una hoja, sin bajar del mínimo legible
-    for(let z = zoom - .05; z >= READ_MIN - 1e-9; z -= .05){ r = at(z); if(r.p === 1 && r.ok) return; } }
+    for(let z = zoom - .05; z >= READ_MIN - 1e-9; z -= .05){ r = at(z); if(r.ok && r.p === 1) return draw(); } }
   // más de una hoja: nunca bajo el mínimo legible (si la música es muy densa, la línea lleva menos compases),
   // y luego lo más grande que no agregue hojas
   if(zoom > READ_MIN + 1e-9 && !r.ok) r = at(READ_MIN);
   else if(zoom < READ_MIN - 1e-9) r = at(READ_MIN);
   const P = r.p, base = r.ok; let best = zoom;
-  if(P <= 3) for(let z = best + .05; z <= PAGE_ZOOM + 1e-9; z += .05){ const q = at(z); if(q.p > P || (base && !q.ok)) break; best = zoom; }
-  if(zoom !== best) at(best); }
+  if(P <= 3) for(let z = best + .05; z <= PAGE_ZOOM + 1e-9; z += .05){ const q = at(z); if((base && !q.ok) || q.p > P) break; best = zoom; }
+  if(zoom !== best) at(best);
+  draw(); }
 function zoomUI(){ $('zLbl').textContent = Math.round(zoom / PAGE_ZOOM * 100) + '%'; $('fillB').textContent = fill ? '▣ Llenar hoja' : '▤ Original';
   $('fillB').title = fill ? 'La partitura llena la hoja. Toca para volver a la diagramación original del archivo' : 'Diagramación original del archivo. Toca para que la partitura llene la hoja'; }
 async function render(keepParts, pass){
