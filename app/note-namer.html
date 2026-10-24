@@ -272,11 +272,14 @@ function addNames(xml){
       const staff = (el.querySelector(':scope > staff') || { textContent:'1' }).textContent.trim();
       const key = staff + '|' + on + '|' + (grace ? 'g' + gi : 'n');
       if(!groups.has(key)) groups.set(key, { staff, head, run, items:[] });
-      groups.get(key).items.push({ el, p, midi:midiOf(p) });
+      // nota que llega por una ligadura de prolongación: no se vuelve a atacar, así que no lleva nombre
+      const tiedIn = !!el.querySelector(':scope > tie[type="stop"], :scope > notations > tied[type="stop"]');
+      groups.get(key).items.push({ el, p, midi:midiOf(p), tiedIn });
     }
     for(const [key, g] of groups){
       g.items.sort((x, y) => x.midi - y.midi);
-      g.items.forEach(it => { const prev = clearOld(it.el); it.prev = prev; });
+      g.items.forEach(it => { if(it.tiedIn){ const own = it.el.querySelector('lyric[name="nota"]'); if(own) own.remove(); } else it.prev = clearOld(it.el); });
+      g.items = g.items.filter(it => !it.tiedIn);
       // todos abajo: la nota más alta en la primera línea, la más baja al final
       const isGrace = key.includes('|g');
       // la misma nota escrita en dos voces (pasa en los cruces de pentagrama) se nombra una sola vez
