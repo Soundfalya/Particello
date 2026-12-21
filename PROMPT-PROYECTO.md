@@ -90,8 +90,9 @@ actualización vía GitHub (Pages y Releases).
 
 - Cada cambio: hipótesis → medición antes → cambio mínimo → medición después → tabla corta.
 - No agregar dependencias sin justificar peso y beneficio. Versiones fijas.
-- No tocar el aspecto ni las reglas musicales acordadas (Edwin, márgenes de 12 mm, 4 compases por
-  línea, particellas) sin aprobación.
+- No tocar el aspecto ni las reglas musicales acordadas (Edwin, márgenes de 12 mm, particellas) sin
+  aprobación. El diagramado sigue `CRITERIO-DIAGRAMADO.md`: página llena y compases repartidos parejo
+  (reemplaza la regla fija de 4 compases por línea).
 - Commits pequeños y descriptivos; nada se publica en GitHub Pages sin mi visto bueno.
 
 ## Archivos del paquete
